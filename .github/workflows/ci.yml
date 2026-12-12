@@ -1,0 +1,58 @@
+name: ci
+
+on:
+  pull_request:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ci:
+    uses: SoulCraft-Org/bastion/.github/workflows/ci-standard.yml@feedd40e028a73d4eca485d455bdd20b8fa21a5a # v7.2.0
+    with:
+      node-version: "26"
+      paths: |
+        src/**
+        tools/**
+        mcp/**
+        worker/**
+        ui/**
+        blueprints/**
+        schemas/**
+        skills/**
+        plugins/**
+        docs/**
+        test/**
+        **/*.md
+        package.json
+        package-lock.json
+        tsconfig.json
+        server.json
+        .github/workflows/ci.yml
+      standard-paths: |
+        src/**
+        tools/**
+        mcp/**
+        worker/**
+        ui/**
+        test/**
+        package.json
+        package-lock.json
+        tsconfig.json
+        .github/workflows/ci.yml
+      short: |
+        node tools/checks.ts --self-test
+        node tools/checks.ts
+        npx tsc --noEmit
+      standard: |
+        node tools/checks.ts --self-test
+        node tools/checks.ts
+        npx tsc --noEmit
+        if ls test/*.test.ts >/dev/null 2>&1; then node --test "test/**/*.test.ts"; fi

@@ -1,0 +1,17 @@
+# Dual-Pillar Scoring
+
+```mermaid
+flowchart LR
+  P1["Layer 1: Verified Directory (A-Z)"] --> Q["2D Proof x Karma Quadrant"]
+  P2["Layer 2: 3-Year Proof ($) (March -> April, 90d purge)"] --> Q
+  P3["Layer 3: Community Karma (m=10, 24m decay, N>=5 top-public)"] --> Q
+```
+
+| Parameter | Default Value | Purpose |
+| --- | ---: | --- |
+| Prior Mean (`C`) | `3.00` | Fixed scale midpoint so hidden rows never shift public rankings |
+| Shrinkage Weight (`m`) | `10` | Prevents small rating counts from skewing standings |
+| Recency Half-Life | `24` months | Exponential decay keeps community karma current |
+| Public Quorum | `5` verified ratings | Top 3 positive tiers publish at `N >= 5` (`top-public`) |
+| Caution Tiers | `< 2.80` (`Rocky Path`, `Greedy Goblin`) | Member-gated by default in `top-public` mode |
+| Raw Proof Purge | `90` days post-publish | Deletes private intake sheets while keeping verified aggregates |

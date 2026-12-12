@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Feature Roadmap (Project Board #38)
+    url: https://github.com/orgs/Colorado-Startups/projects/38
+    about: Features and improvements are tracked on Public Project Board #38
+  - name: Security Vulnerability Report
+    url: https://github.com/Colorado-Startups/leaderbeard/security/advisories/new
+    about: Report security flaws or leaks privately

@@ -1,0 +1,18 @@
+name: Bug report
+description: Report a defect in the Leaderbeard engine, scoring, MCP, or Linux app
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What broke
+      description: Share exact steps, command output, or URL observed
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
