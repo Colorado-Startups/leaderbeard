@@ -2,6 +2,8 @@
 // Cloudflare Worker entrypoint: HTML dashboard, public JSON endpoints, rating & proof intake, and scheduled 90d purge.
 
 import { DEFAULT_MIN_PUBLIC_RATINGS } from "../../src/tiers.ts";
+import { createInitialForgeState } from "../../ui/src/forge-model.ts";
+import { renderForgeDocument } from "../../ui/src/forge-ui.ts";
 import {
   buildDirectoryPayload,
   buildStatsPayload,
@@ -13,7 +15,13 @@ import {
   type ScheduledController,
   type WorkerEnv,
 } from "./db.ts";
+import { FORGE_CLIENT_JS, FORGE_CSS } from "./forge-assets.ts";
 import { renderLeaderboardHtml } from "./html.ts";
+import {
+  handleMcpRequest,
+  handleProtectedResourceMetadataRequest,
+  resolveSafeMcpEndpointUrl,
+} from "./mcp.ts";
 import { handleProofIntake, purgeExpiredProofSubmissions } from "./proof-intake.ts";
 import { handleRatingsRequest, type FetchLike } from "./ratings.ts";
 
@@ -74,6 +82,52 @@ export function createWorkerHandler(deps: WorkerDeps = {}): WorkerHandler {
               "Cache-Control": "public, max-age=60",
             },
           });
+        }
+
+        if (request.method === "GET" && url.pathname === "/forge") {
+          const baseState = createInitialForgeState("startups");
+          const siteUrl = env.SITE_URL ?? baseState.siteUrl;
+          const mcpEndpointUrl = resolveSafeMcpEndpointUrl(request.url, env);
+          const forgeHtml = renderForgeDocument(
+            {
+              ...baseState,
+              communityName: env.COMMUNITY_NAME ?? baseState.communityName,
+              siteUrl,
+              mcpEndpointUrl,
+            },
+            FORGE_CSS,
+            { scriptSrc: "/forge/app.js" },
+          );
+          return new Response(forgeHtml, {
+            status: 200,
+            headers: {
+              ...SECURITY_HEADERS,
+              "Content-Type": "text/html; charset=utf-8",
+              "Cache-Control": "public, max-age=60",
+            },
+          });
+        }
+
+        if (request.method === "GET" && url.pathname === "/forge/app.js") {
+          return new Response(FORGE_CLIENT_JS, {
+            status: 200,
+            headers: {
+              ...SECURITY_HEADERS,
+              "Content-Type": "application/javascript; charset=utf-8",
+              "Cache-Control": "public, max-age=300",
+            },
+          });
+        }
+
+        if (url.pathname === "/mcp") {
+          return await handleMcpRequest(request, env, karmaConfig, nowIso);
+        }
+
+        if (
+          url.pathname === "/.well-known/oauth-protected-resource" ||
+          url.pathname === "/.well-known/oauth-protected-resource/mcp"
+        ) {
+          return handleProtectedResourceMetadataRequest(request, env);
         }
 
         if (request.method === "GET" && url.pathname === "/directory.json") {

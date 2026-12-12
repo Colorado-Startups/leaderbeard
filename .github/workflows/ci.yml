@@ -51,8 +51,9 @@ jobs:
         node tools/checks.ts --self-test
         node tools/checks.ts
         npx tsc --noEmit
+        node --test "test/**/*.ts" "mcp/**/*.ts" "worker/test/**/*.ts" "ui/test/**/*.ts"
       standard: |
         node tools/checks.ts --self-test
         node tools/checks.ts
         npx tsc --noEmit
-        if ls test/*.test.ts >/dev/null 2>&1; then node --test "test/**/*.test.ts"; fi
+        node --test "test/**/*.ts" "mcp/**/*.ts" "worker/test/**/*.ts" "ui/test/**/*.ts"

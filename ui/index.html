@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light only" />
+  <title>Forge of Standings | Leaderbeard by Colorado Startups</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="forge-root">
+    <div class="forge-shell" data-motion="normal" data-hud="full">
+      <header class="forge-topbar">
+        <div class="forge-topbar-row">
+          <div class="forge-brand">
+            <h1>Forge of Standings | Leaderbeard</h1>
+            <p>Leaderbeard is an AI agent and open-source leaderboard engine run by Colorado Startups.</p>
+          </div>
+          <div class="forge-hud-controls">
+            <span class="synergy-pill">3.0x Grand Herald Integrity (6/6 Shields)</span>
+          </div>
+        </div>
+        <div class="progress-row">
+          <div class="progress-meta">
+            <span>Q0 Forge Lit Endowed Progress: 20%</span>
+            <span>Reversible Local Draft</span>
+          </div>
+          <div class="progress-track" role="progressbar" aria-valuenow="20" aria-valuemin="0" aria-valuemax="100">
+            <div class="progress-fill" style="width: 20%"></div>
+          </div>
+        </div>
+      </header>
+      <main>
+        <section class="quest-panel">
+          <div class="quest-header">
+            <div>
+              <h2>Q0: Forge Lit (20% Endowed Start)</h2>
+              <p>Loading interactive Forge of Standings workspace for Colorado Startups.</p>
+            </div>
+            <span class="tag">20% Endowed</span>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script type="module">
+    import { createInitialForgeState } from "./src/forge-model.ts";
+    import { mountForgeApp } from "./src/forge-ui.ts";
+    const root = document.getElementById("forge-root");
+    if (root) {
+      mountForgeApp(root, createInitialForgeState("startups"));
+    }
+  </script>
+</body>
+</html>
