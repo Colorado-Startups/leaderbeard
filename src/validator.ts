@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: Apache-2.0
+// Deterministic JSON/directory/config validator with --check and --self-test.
+
+import assert from "node:assert/strict";
+import { pathToFileURL } from "node:url";
+import type { DirectoryEntity, LeaderboardConfig } from "./types.ts";
+
+const BANNED_AGGREGATOR_HOSTS = [
+  "crunchbase.com",
+  "pitchbook.com",
+  "cbinsights.com",
+  "tracxn.com",
+  "zoominfo.com",
+  "owler.com",
+  "apollo.io",
+  "rocketreach.co",
+  "linkedin.com",
+  "wikipedia.org",
+];
+
+function isBannedHost(host: string): boolean {
+  const lower = host.toLowerCase();
+  return BANNED_AGGREGATOR_HOSTS.some((banned) => lower === banned || lower.endsWith(`.${banned}`));
+}
+
+export function validateHttpsUrl(raw: string, fieldName: string): URL {
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    throw new Error(`${fieldName} is not a valid URL: ${raw}`);
+  }
+  if (parsed.protocol !== "https:") {
+    throw new Error(`${fieldName} must use HTTPS: ${raw}`);
+  }
+  if (isBannedHost(parsed.hostname)) {
+    throw new Error(`${fieldName} uses a banned third-party aggregator host: ${parsed.hostname}`);
+  }
+  return parsed;
+}
+
+export function validateConfig(config: LeaderboardConfig): void {
+  if (config.schemaVersion !== 1) throw new Error("schemaVersion must be 1");
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(config.slug)) throw new Error("slug must be kebab-case");
+  validateHttpsUrl(config.siteUrl, "siteUrl");
+  if (config.proof.rollingYears < 1 || config.proof.rollingYears > 10) {
+    throw new Error("rollingYears must be between 1 and 10");
+  }
+  if (config.proof.rawPurgeDays < 1 || config.proof.rawPurgeDays > 365) {
+    throw new Error("rawPurgeDays must be between 1 and 365");
+  }
+  if (config.karma.criteria.length < 5 || config.karma.criteria.length > 7) {
+    throw new Error("karma.criteria must contain 5 to 7 entries");
+  }
+  const weightSum = config.karma.criteria.reduce((sum, c) => sum + c.weight, 0);
+  if (Math.abs(weightSum - 1.0) > 1e-6) {
+    throw new Error(`karma.criteria weights must sum to 1.00 (got ${weightSum.toFixed(4)})`);
+  }
+}
+
+export function validateDirectoryEntities(entities: readonly DirectoryEntity[]): void {
+  const seenIds = new Set<string>();
+  const seenHosts = new Set<string>();
+
+  for (const entity of entities) {
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(entity.id)) {
+      throw new Error(`invalid entity id: ${entity.id}`);
+    }
+    if (seenIds.has(entity.id)) {
+      throw new Error(`duplicate entity id: ${entity.id}`);
+    }
+    seenIds.add(entity.id);
+
+    const url = validateHttpsUrl(entity.website, `${entity.id}.website`);
+    const normalizedHost = url.hostname.toLowerCase().replace(/^www\./, "");
+    if (seenHosts.has(normalizedHost)) {
+      throw new Error(`duplicate website host across directory: ${normalizedHost}`);
+    }
+    seenHosts.add(normalizedHost);
+
+    if (!entity.description.trim().endsWith(".")) {
+      throw new Error(`${entity.id}.description must end with a period`);
+    }
+    if (entity.description.includes("@") || entity.name.includes("@")) {
+      throw new Error(`${entity.id} must never contain email addresses`);
+    }
+    if (entity.sources.length === 0) {
+      throw new Error(`${entity.id}.sources must contain at least one HTTPS URL`);
+    }
+    for (const src of entity.sources) {
+      validateHttpsUrl(src, `${entity.id}.sources`);
+    }
+  }
+}
+
+export function runValidatorSelfTest(): void {
+  const validConfig: LeaderboardConfig = {
+    schemaVersion: 1,
+    slug: "sample-board",
+    communityName: "Colorado Sample",
+    topic: "sponsors",
+    siteUrl: "https://example.org",
+    keeperName: "Leaderbeard",
+    proof: {
+      metricName: "3-Year Community Support",
+      unit: "usd",
+      rollingYears: 3,
+      intakeMonth: "March",
+      revealMonth: "April",
+      rawPurgeDays: 90,
+    },
+    karma: {
+      priorMean: 3.0,
+      bayesianM: 10,
+      halfLifeMonths: 24,
+      minPublicRatings: 5,
+      visibilityMode: "top-public",
+      criteria: [
+        { id: "c1", label: "One", weight: 0.2 },
+        { id: "c2", label: "Two", weight: 0.2 },
+        { id: "c3", label: "Three", weight: 0.2 },
+        { id: "c4", label: "Four", weight: 0.2 },
+        { id: "c5", label: "Five", weight: 0.2 },
+      ],
+    },
+  };
+  validateConfig(validConfig);
+
+  const badWeightConfig: LeaderboardConfig = {
+    ...validConfig,
+    karma: {
+      ...validConfig.karma,
+      criteria: [
+        { id: "c1", label: "One", weight: 0.2 },
+        { id: "c2", label: "Two", weight: 0.2 },
+        { id: "c3", label: "Three", weight: 0.2 },
+        { id: "c4", label: "Four", weight: 0.2 },
+        { id: "c5", label: "Five", weight: 0.1 },
+      ],
+    },
+  };
+  assert.throws(() => validateConfig(badWeightConfig), /sum to 1\.00/);
+
+  const validEntity: DirectoryEntity = {
+    id: "front-range-labs",
+    name: "Front Range Labs",
+    website: "https://frontrangelabs.example",
+    region: "Photon Mountain",
+    sector: "Compute",
+    description: "Builds clean thermal hardware in Colorado.",
+    sources: ["https://frontrangelabs.example/about"],
+  };
+  validateDirectoryEntities([validEntity]);
+
+  assert.throws(
+    () =>
+      validateDirectoryEntities([
+        {
+          ...validEntity,
+          id: "bad-source",
+          website: "https://bad.example",
+          sources: ["https://www.crunchbase.com/organization/bad"],
+        },
+      ]),
+    /banned third-party aggregator/,
+  );
+
+  assert.throws(
+    () =>
+      validateDirectoryEntities([
+        validEntity,
+        {
+          ...validEntity,
+          id: "dup-host",
+          website: "https://www.frontrangelabs.example",
+        },
+      ]),
+    /duplicate website host/,
+  );
+
+  console.log("validator.ts --self-test passed (5 assertions).");
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const args = new Set(process.argv.slice(2));
+  if (args.has("--self-test")) {
+    runValidatorSelfTest();
+  }
+}

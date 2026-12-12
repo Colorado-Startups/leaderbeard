@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: Apache-2.0
+// 3-Year Proof ($) projections, 90-day raw-sheet purge, and Boss 1 & Boss 2 audit verifiers.
+
+import { aggregateCommunityKarma } from "./scoring.ts";
+import type {
+  BossAuditResult,
+  DecayedRatingEntry,
+  KarmaConfig,
+  PublicProofStanding,
+  RawProofSubmission,
+} from "./types.ts";
+
+const MS_PER_DAY = 86_400_000;
+
+/** Formats a verified dollar figure into a public band so exact private revenue never leaks. */
+export function formatProofRangeUsd(amountUsd: number): string {
+  if (!Number.isFinite(amountUsd) || amountUsd < 0) {
+    throw new Error("amountUsd must be nonnegative");
+  }
+  if (amountUsd < 10_000) return "$0 to $10K";
+  if (amountUsd < 200_000) return "$10K to $200K";
+  if (amountUsd < 1_000_000) return "$200K to $1M";
+  if (amountUsd < 10_000_000) return "$1M to $10M";
+  if (amountUsd < 100_000_000) return "$10M to $100M";
+  return "$100M+";
+}
+
+/** Projects verified raw Proof submissions into sorted public standings with zero raw notes or exact private USD. */
+export function buildPublicProofStandings(submissions: readonly RawProofSubmission[]): PublicProofStanding[] {
+  const verified = submissions.filter((s) => s.verified);
+  if (verified.length === 0) return [];
+
+  const sorted = [...verified].sort((a, b) => {
+    const aRank = a.growthPct ?? a.amountUsd;
+    const bRank = b.growthPct ?? b.amountUsd;
+    return bRank - aRank || a.targetId.localeCompare(b.targetId, "en");
+  });
+
+  const total = sorted.length;
+  return sorted.map((item, idx) => ({
+    targetId: item.targetId,
+    cycleYear: item.cycleYear,
+    displayRange: formatProofRangeUsd(item.amountUsd),
+    growthPct: item.growthPct,
+    proofPercentile: total === 1 ? 100 : Math.round(((total - 1 - idx) / (total - 1)) * 100),
+    verified: true,
+  }));
+}
+
+/** Computes the 90-day purge timestamp after publication. */
+export function computePurgeTimestamp(publishedAtIso: string, purgeDays = 90): string {
+  const ms = Date.parse(publishedAtIso);
+  if (!Number.isFinite(ms)) throw new Error("publishedAtIso must be a valid ISO timestamp");
+  return new Date(ms + purgeDays * MS_PER_DAY).toISOString();
+}
+
+/** Returns IDs of raw Proof submissions whose 90-day purge deadline has passed. */
+export function selectExpiredProofIds(
+  submissions: readonly RawProofSubmission[],
+  nowIso: string = new Date().toISOString(),
+): string[] {
+  const nowMs = Date.parse(nowIso);
+  if (!Number.isFinite(nowMs)) throw new Error("nowIso must be valid ISO timestamp");
+  return submissions
+    .filter((s) => {
+      if (!s.purgeAfter) return false;
+      const purgeMs = Date.parse(s.purgeAfter);
+      return Number.isFinite(purgeMs) && purgeMs <= nowMs;
+    })
+    .map((s) => s.id);
+}
+
+/** Boss 1 ("Phantom Ledger"): proves public outputs contain zero private notes, emails, or unpurged raw submissions. */
+export function runBossPhantomLedger(
+  publicStandings: readonly PublicProofStanding[],
+  submissions: readonly RawProofSubmission[],
+  nowIso: string,
+): BossAuditResult {
+  const findings: string[] = [];
+  const expired = selectExpiredProofIds(submissions, nowIso);
+  if (expired.length > 0) {
+    findings.push(`Found ${expired.length} expired raw Proof submissions past 90-day purge deadline.`);
+  }
+  for (const row of publicStandings) {
+    const serialized = JSON.stringify(row);
+    if (serialized.includes("@") || serialized.includes("privateNotes") || serialized.includes("amountUsd")) {
+      findings.push(`Public standing for ${row.targetId} leaked restricted field.`);
+    }
+  }
+  return {
+    bossId: "phantom-ledger",
+    defeated: findings.length === 0,
+    findings,
+  };
+}
+
+/** Boss 2 ("Brigader Swarm"): proves low-quorum and caution-tier entities remain hidden from public aggregates. */
+export function runBossBrigaderSwarm(
+  rows: readonly DecayedRatingEntry[],
+  config: KarmaConfig,
+): BossAuditResult {
+  const findings: string[] = [];
+  const res = aggregateCommunityKarma(rows, config);
+  for (const pub of res.entries) {
+    if (pub.ratingsCount < config.minPublicRatings) {
+      findings.push(`Entity ${pub.targetId} published below quorum (${pub.ratingsCount} < ${config.minPublicRatings}).`);
+    }
+    if (config.visibilityMode === "top-public" && (pub.tier.id === "rocky-path" || pub.tier.id === "greedy-goblin")) {
+      findings.push(`Caution tier ${pub.tier.id} leaked publicly for ${pub.targetId} in top-public mode.`);
+    }
+  }
+  return {
+    bossId: "brigader-swarm",
+    defeated: findings.length === 0,
+    findings,
+  };
+}

@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: Apache-2.0
+// Core types for Leaderbeard: Directory, 3-Year Proof ($), Community Karma, and 2D Quadrants.
+
+export type TopicKind = "startups" | "investors" | "sponsors" | "nonprofits" | "open-source" | "custom";
+export type VisibilityMode = "top-public" | "full-public";
+export type RatingTierId =
+  | "peak-backer"
+  | "basecamp-ally"
+  | "trail-partner"
+  | "rocky-path"
+  | "greedy-goblin";
+
+export type QuadrantId =
+  | "community-champions"
+  | "beloved-emerging"
+  | "high-proof-building-karma"
+  | "directory-only";
+
+export interface CriterionSpec {
+  readonly id: string;
+  readonly label: string;
+  readonly weight: number;
+}
+
+export interface ProofConfig {
+  readonly metricName: string;
+  readonly unit: "usd" | "usd_and_pct" | "usd_or_hours" | "count" | "pct" | "custom";
+  readonly rollingYears: number;
+  readonly intakeMonth: string;
+  readonly revealMonth: string;
+  readonly rawPurgeDays: number;
+}
+
+export interface KarmaConfig {
+  readonly priorMean: number;
+  readonly bayesianM: number;
+  readonly halfLifeMonths: number;
+  readonly minPublicRatings: number;
+  readonly visibilityMode: VisibilityMode;
+  readonly criteria: readonly CriterionSpec[];
+}
+
+export interface LeaderboardConfig {
+  readonly schemaVersion: 1;
+  readonly slug: string;
+  readonly communityName: string;
+  readonly topic: TopicKind;
+  readonly siteUrl: string;
+  readonly keeperName: string;
+  readonly coreRegisterOnly?: boolean;
+  readonly proof: ProofConfig;
+  readonly karma: KarmaConfig;
+}
+
+export interface DirectoryEntity {
+  readonly id: string;
+  readonly name: string;
+  readonly website: string;
+  readonly region: string;
+  readonly sector: string;
+  readonly description: string;
+  readonly sources: readonly string[];
+}
+
+export interface RatingTier {
+  readonly id: RatingTierId;
+  readonly label: string;
+  readonly min: number;
+  readonly max: number;
+  readonly tone: "positive" | "neutral" | "caution";
+  readonly publicDefault: boolean;
+  readonly summary: string;
+}
+
+export interface DecayedRatingEntry {
+  readonly targetId: string;
+  readonly score: number;
+  readonly monthsAgo: number;
+  readonly updatedAt: string;
+  readonly criteria: Readonly<Record<string, number>>;
+}
+
+export interface PublicKarmaAggregate {
+  readonly targetId: string;
+  readonly ratingsCount: number;
+  readonly weightedScore: number;
+  readonly bayesianScore: number;
+  readonly criteriaAverages: Readonly<Record<string, number>>;
+  readonly tier: Pick<RatingTier, "id" | "label" | "tone">;
+  readonly updatedAt: string;
+}
+
+export interface KarmaAggregationResult {
+  readonly entries: PublicKarmaAggregate[];
+  readonly gatedTargetIds: string[];
+  readonly collectingTargetIds: string[];
+}
+
+export interface RawProofSubmission {
+  readonly id: string;
+  readonly targetId: string;
+  readonly cycleYear: number;
+  readonly amountUsd: number;
+  readonly growthPct: number | null;
+  readonly privateNotes: string;
+  readonly submittedAt: string;
+  readonly publishedAt: string | null;
+  readonly purgeAfter: string | null;
+  readonly verified: boolean;
+}
+
+export interface PublicProofStanding {
+  readonly targetId: string;
+  readonly cycleYear: number;
+  readonly displayRange: string;
+  readonly growthPct: number | null;
+  readonly proofPercentile: number;
+  readonly verified: boolean;
+}
+
+export interface SynergyShieldInput {
+  readonly criteriaWeightsSumOk: boolean;
+  readonly bayesianEnabled: boolean;
+  readonly recencyDecayEnabled: boolean;
+  readonly verificationEnabled: boolean;
+  readonly rawPurgeEnabled: boolean;
+  readonly topPublicEnabled: boolean;
+}
+
+export interface BossAuditResult {
+  readonly bossId: "phantom-ledger" | "brigader-swarm";
+  readonly defeated: boolean;
+  readonly findings: string[];
+}

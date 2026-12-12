@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: Apache-2.0
+// Unit tests for Leaderbeard dual-pillar scoring, 90-day purge, Boss audits, and validator.
+
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  buildPublicProofStandings,
+  computePurgeTimestamp,
+  formatProofRangeUsd,
+  runBossBrigaderSwarm,
+  runBossPhantomLedger,
+  selectExpiredProofIds,
+} from "../src/proof.ts";
+import {
+  aggregateCommunityKarma,
+  bayesianScore,
+  classifyQuadrant,
+  computeSynergyMultiplier,
+  decayedWeightedMean,
+  recencyDecayWeight,
+  weightedCriterionScore,
+} from "../src/scoring.ts";
+import { isTierPublic, tierForScore } from "../src/tiers.ts";
+import type { DecayedRatingEntry, KarmaConfig, RawProofSubmission } from "../src/types.ts";
+import { runValidatorSelfTest } from "../src/validator.ts";
+
+const SAMPLE_KARMA_CONFIG: KarmaConfig = {
+  priorMean: 3.0,
+  bayesianM: 10,
+  halfLifeMonths: 24,
+  minPublicRatings: 5,
+  visibilityMode: "top-public",
+  criteria: [
+    { id: "value", label: "Value", weight: 0.25 },
+    { id: "support", label: "Support", weight: 0.25 },
+    { id: "respect", label: "Respect", weight: 0.2 },
+    { id: "reach", label: "Reach", weight: 0.15 },
+    { id: "trust", label: "Trust", weight: 0.15 },
+  ],
+};
+
+test("tier mapping and top-public quorum gating", () => {
+  assert.equal(tierForScore(4.7).id, "peak-backer");
+  assert.equal(tierForScore(3.9).id, "basecamp-ally");
+  assert.equal(tierForScore(3.1).id, "trail-partner");
+  assert.equal(tierForScore(2.4).id, "rocky-path");
+  assert.equal(tierForScore(1.5).id, "greedy-goblin");
+
+  assert.equal(isTierPublic(tierForScore(4.5), 4, 5, "top-public"), false);
+  assert.equal(isTierPublic(tierForScore(4.5), 5, 5, "top-public"), true);
+  assert.equal(isTierPublic(tierForScore(1.5), 12, 5, "top-public"), false);
+  assert.equal(isTierPublic(tierForScore(1.5), 12, 5, "full-public"), true);
+});
+
+test("24-month exponential decay and Bayesian shrinkage toward fixed C = 3.0", () => {
+  assert.equal(recencyDecayWeight(0, 24), 1);
+  assert.equal(recencyDecayWeight(24, 24), 0.5);
+
+  const weighted = decayedWeightedMean(
+    [
+      { score: 5, monthsAgo: 0 },
+      { score: 1, monthsAgo: 24 },
+    ],
+    24,
+  );
+  assert.ok(weighted !== null && Math.abs(weighted - (5 * 1 + 1 * 0.5) / 1.5) < 1e-6);
+
+  const shrunk = bayesianScore(4.6, 5, 3.0, 10);
+  assert.ok(Math.abs(shrunk - (5 * 4.6 + 10 * 3.0) / 15) < 1e-6);
+
+  const rowScore = weightedCriterionScore(SAMPLE_KARMA_CONFIG.criteria, {
+    value: 5,
+    support: 4,
+    respect: 4,
+    reach: 5,
+    trust: 4,
+  });
+  assert.equal(rowScore, 4.4);
+});
+
+test("aggregateCommunityKarma separates collecting, gated caution, and public standings", () => {
+  const rows: DecayedRatingEntry[] = [];
+  for (let i = 0; i < 6; i += 1) {
+    rows.push({
+      targetId: "peak-org",
+      score: 4.8,
+      monthsAgo: 1,
+      updatedAt: "2026-12-01T00:00:00Z",
+      criteria: { value: 5, support: 5, respect: 5, reach: 4, trust: 5 },
+    });
+  }
+  for (let i = 0; i < 12; i += 1) {
+    rows.push({
+      targetId: "caution-org",
+      score: 1.2,
+      monthsAgo: 1,
+      updatedAt: "2026-12-01T00:00:00Z",
+      criteria: { value: 1, support: 1, respect: 1, reach: 2, trust: 1 },
+    });
+  }
+  for (let i = 0; i < 3; i += 1) {
+    rows.push({
+      targetId: "early-org",
+      score: 4.9,
+      monthsAgo: 0,
+      updatedAt: "2026-12-05T00:00:00Z",
+      criteria: { value: 5, support: 5, respect: 5, reach: 5, trust: 5 },
+    });
+  }
+
+  const res = aggregateCommunityKarma(rows, SAMPLE_KARMA_CONFIG);
+  assert.deepEqual(res.entries.map((e) => e.targetId), ["peak-org"]);
+  assert.deepEqual(res.gatedTargetIds, ["caution-org"]);
+  assert.deepEqual(res.collectingTargetIds, ["early-org"]);
+
+  const boss2 = runBossBrigaderSwarm(rows, SAMPLE_KARMA_CONFIG);
+  assert.equal(boss2.defeated, true);
+});
+
+test("3-year Proof projections, 90-day purge, and Boss 1 Phantom Ledger", () => {
+  assert.equal(formatProofRangeUsd(5000), "$0 to $10K");
+  assert.equal(formatProofRangeUsd(250000), "$200K to $1M");
+
+  const published = "2026-04-05T00:00:00.000Z";
+  const purgeAt = computePurgeTimestamp(published, 90);
+  const submissions: RawProofSubmission[] = [
+    {
+      id: "sub-1",
+      targetId: "peak-org",
+      cycleYear: 2026,
+      amountUsd: 1_500_000,
+      growthPct: 240,
+      privateNotes: "founder-private-note",
+      submittedAt: "2026-03-10T00:00:00.000Z",
+      publishedAt: published,
+      purgeAfter: purgeAt,
+      verified: true,
+    },
+  ];
+
+  const standings = buildPublicProofStandings(submissions);
+  assert.equal(standings.length, 1);
+  assert.equal(standings[0]?.displayRange, "$1M to $10M");
+  assert.equal(selectExpiredProofIds(submissions, "2026-06-01T00:00:00.000Z").length, 0);
+  assert.equal(selectExpiredProofIds(submissions, "2026-08-01T00:00:00.000Z").length, 1);
+
+  assert.equal(runBossPhantomLedger(standings, submissions, "2026-06-01T00:00:00.000Z").defeated, true);
+  assert.equal(runBossPhantomLedger(standings, submissions, "2026-08-01T00:00:00.000Z").defeated, false);
+});
+
+test("2D quadrant, Balatro integrity multiplier, and validator self-test", () => {
+  assert.equal(classifyQuadrant(80, 4.2), "community-champions");
+  assert.equal(classifyQuadrant(20, 4.2), "beloved-emerging");
+  assert.equal(classifyQuadrant(80, 3.1), "high-proof-building-karma");
+  assert.equal(classifyQuadrant(null, null), "directory-only");
+
+  const full = computeSynergyMultiplier({
+    criteriaWeightsSumOk: true,
+    bayesianEnabled: true,
+    recencyDecayEnabled: true,
+    verificationEnabled: true,
+    rawPurgeEnabled: true,
+    topPublicEnabled: true,
+  });
+  assert.equal(full.multiplier, 3.0);
+  assert.equal(full.activeCount, 6);
+
+  runValidatorSelfTest();
+});
