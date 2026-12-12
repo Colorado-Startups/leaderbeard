@@ -1,0 +1,15 @@
+{
+  "name": "leaderbeard",
+  "description": "Leaderbeard is an AI agent and open-source leaderboard engine run by Colorado Startups for verified directories, 3-year Proof ranges, and Community Karma.",
+  "owner": {
+    "name": "Colorado Startups",
+    "url": "https://coloradostartups.org"
+  },
+  "plugins": [
+    {
+      "name": "leaderbeard",
+      "source": "./plugins/leaderbeard",
+      "description": "Leaderbeard is an AI agent and open-source leaderboard engine run by Colorado Startups."
+    }
+  ]
+}
