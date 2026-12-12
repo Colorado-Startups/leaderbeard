@@ -115,7 +115,7 @@ jobs:
             --header 'MCP-Protocol-Version: 2026-07-28' \
             --header 'Mcp-Method: server/discover' \
             --data '{"jsonrpc":"2.0","id":1,"method":"server/discover","params":{"_meta":{"protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}' \
-            https://coloradostartups.org/mcp/leaderbeard) && [ "$status" = 200 ] && node - "$body" <<'NODE'
+            https://leaderbeard-demo.coloradostartups.workers.dev/mcp) && [ "$status" = 200 ] && node - "$body" <<'NODE'
           const { readFileSync } = require("node:fs");
           const body = readFileSync(process.argv[2], "utf8");
           const frames = [body];
