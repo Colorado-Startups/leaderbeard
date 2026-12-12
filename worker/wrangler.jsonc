@@ -1,7 +1,6 @@
 {
   "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
   "name": "leaderbeard-demo",
-  "account_id": "437b80fdd39fee1c4daab6da32fa5aeb",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-11",
   "compatibility_flags": ["nodejs_compat"],
@@ -20,7 +19,7 @@
     {
       "binding": "DB",
       "database_name": "leaderbeard-demo-db",
-      "database_id": "67078acd-804e-4e54-95c4-aa1a5e26b778",
+      // No database_id: Wrangler 4.45.0 or newer links or creates the database for this binding on deploy.
       "migrations_dir": "migrations"
     }
   ],
