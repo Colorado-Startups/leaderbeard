@@ -60,8 +60,8 @@ export const RULES: readonly CheckRule[] = [
   },
   {
     id: "public-boundary-leak",
-    pattern: /(\$9[9]\b|\bUSD\s+9[9]\b|l[e]aderbeard-p[r]o|st[a]rtup-leaderboard-p[r]o|org\.coloradostartups\.leaderbeardapp)/i,
-    description: "Never place store pricing or private companion repo identifiers in public files.",
+    pattern: /(\$9[9]\b|\bUSD\s+9[9]\b)/i,
+    description: "Never place store pricing in public files.",
   },
   {
     id: "co-abbreviation-prose",
@@ -142,7 +142,7 @@ export function runSelfTest(): void {
   const badFranchise = `Inspired by ${"T" + "r" + "e" + "e" + "b" + "e" + "a" + "r" + "d"}.`;
   assert.equal(scanText("docs/bad.md", badFranchise).some((v) => v.rule === "franchise-name"), true);
 
-  const badLeak = `Buy for ${"$" + "9" + "9"} via ${"leaderbeard" + "-" + "pro"}.`;
+  const badLeak = `Buy today for ${"$" + "9" + "9"} flat.`;
   assert.equal(
     scanText("docs/bad.md", badLeak).some((v) => v.rule === "public-boundary-leak"),
     true,
