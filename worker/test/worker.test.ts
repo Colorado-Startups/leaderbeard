@@ -715,3 +715,158 @@ test("scheduled cron purges raw proof_submissions past 90d while preserving publ
   assert.equal(r2Dir.includes("915000"), false);
   assert.equal(r2Dir.includes("expired-raw-sheet-secret"), false);
 });
+
+test("/forge serves light-only Forge Setup UI and /mcp + RFC 9728 serve dual-spec live D1 data with zero leaks", async () => {
+  const { env, handler } = setupTestHarness();
+  await recomputeAggregates(env.DB, buildWorkerKarmaConfig(env), "2026-12-11T12:00:00.000Z");
+
+  // 1. /forge interactive Forge Setup UI
+  const forgeRes = await handler.fetch(new Request("https://leaderbeard.example/forge"), env);
+  assert.equal(forgeRes.status, 200);
+  assert.match(forgeRes.headers.get("Content-Type") ?? "", /text\/html/);
+  const forgeHtml = await forgeRes.text();
+  assert.ok(forgeHtml.includes("#001970"));
+  assert.ok(forgeHtml.includes("#ffd100"));
+  assert.ok(forgeHtml.includes("light only"));
+  assert.ok(forgeHtml.includes("Q0: Forge Lit"));
+  assert.ok(forgeHtml.includes("Anvil Seal"));
+  assert.equal(forgeHtml.includes("Rocky Path"), false);
+  assert.equal(forgeHtml.includes("Greedy Goblin"), false);
+  assert.equal(forgeHtml.includes("4200000"), false);
+
+  const forgeJsRes = await handler.fetch(new Request("https://leaderbeard.example/forge/app.js"), env);
+  assert.equal(forgeJsRes.status, 200);
+  assert.match(forgeJsRes.headers.get("Content-Type") ?? "", /application\/javascript/);
+  const forgeJs = await forgeJsRes.text();
+  assert.ok(forgeJs.includes("mountForgeApp"));
+
+  // 2. /.well-known/oauth-protected-resource (RFC 9728)
+  const prmRes = await handler.fetch(
+    new Request("https://leaderbeard.example/.well-known/oauth-protected-resource"),
+    env,
+  );
+  assert.equal(prmRes.status, 200);
+  const prm = (await prmRes.json()) as {
+    resource: string;
+    authorization_servers: string[];
+    bearer_methods_supported: string[];
+    scopes_supported: string[];
+  };
+  assert.equal(prm.resource, "https://leaderbeard.example/mcp");
+  assert.deepEqual(prm.bearer_methods_supported, ["header"]);
+  assert.deepEqual(prm.scopes_supported, ["mcp:read"]);
+  assert.ok(prm.authorization_servers.includes("https://leaderbeard.example"));
+
+  // 3. OPTIONS /mcp CORS preflight
+  const optRes = await handler.fetch(new Request("https://leaderbeard.example/mcp", { method: "OPTIONS" }), env);
+  assert.equal(optRes.status, 204);
+  assert.equal(optRes.headers.get("Access-Control-Allow-Origin"), "*");
+
+  // 4. GET /mcp discovery
+  const getMcpRes = await handler.fetch(new Request("https://leaderbeard.example/mcp"), env);
+  assert.equal(getMcpRes.status, 200);
+  assert.equal(getMcpRes.headers.get("MCP-Protocol-Version"), "2026-07-28");
+  const getMcpJson = (await getMcpRes.json()) as {
+    protocolVersion: string;
+    supportedVersions: string[];
+    surfacesCount: number;
+    tools: Array<{ name: string }>;
+  };
+  assert.equal(getMcpJson.protocolVersion, "2026-07-28");
+  assert.deepEqual(getMcpJson.supportedVersions, ["2026-07-28", "2025-06-18"]);
+  assert.equal(getMcpJson.surfacesCount, 13);
+  assert.equal(getMcpJson.tools.length, 6);
+
+  // 5. POST /mcp server/discover (2026-07-28)
+  const discoverRes = await handler.fetch(
+    new Request("https://leaderbeard.example/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "MCP-Protocol-Version": "2026-07-28" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "server/discover" }),
+    }),
+    env,
+  );
+  assert.equal(discoverRes.status, 200);
+  assert.equal(discoverRes.headers.get("MCP-Protocol-Version"), "2026-07-28");
+  const discoverJson = (await discoverRes.json()) as { result: { protocolVersion: string } };
+  assert.equal(discoverJson.result.protocolVersion, "2026-07-28");
+
+  // 6. POST /mcp initialize (2025-06-18)
+  const initRes = await handler.fetch(
+    new Request("https://leaderbeard.example/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 2,
+        method: "initialize",
+        params: { protocolVersion: "2025-06-18", capabilities: {} },
+      }),
+    }),
+    env,
+  );
+  assert.equal(initRes.status, 200);
+  assert.equal(initRes.headers.get("MCP-Protocol-Version"), "2025-06-18");
+  const initJson = (await initRes.json()) as { result: { protocolVersion: string } };
+  assert.equal(initJson.result.protocolVersion, "2025-06-18");
+
+  // 7. POST /mcp tools/call karma_leaderboard & entity_profile enforce top-public gating & zero private USD leaks
+  const karmaCallRes = await handler.fetch(
+    new Request("https://leaderbeard.example/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 3,
+        method: "tools/call",
+        params: { name: "karma_leaderboard", arguments: {} },
+      }),
+    }),
+    env,
+  );
+  assert.equal(karmaCallRes.status, 200);
+  const karmaText = await karmaCallRes.text();
+  assert.equal(karmaText.includes("front-range-grid"), false);
+  assert.equal(karmaText.includes("Rocky Path"), false);
+  assert.equal(karmaText.includes("demo-hash-"), false);
+
+  const proofCallRes = await handler.fetch(
+    new Request("https://leaderbeard.example/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 4,
+        method: "tools/call",
+        params: { name: "proof_leaderboard", arguments: {} },
+      }),
+    }),
+    env,
+  );
+  assert.equal(proofCallRes.status, 200);
+  const proofText = await proofCallRes.text();
+  assert.ok(proofText.includes("$1M to $10M"));
+  assert.equal(proofText.includes("4200000"), false);
+  assert.equal(proofText.includes("Private demo intake ledger"), false);
+
+  // 8. Notification returns 202 and invalid JSON returns 400
+  const notifRes = await handler.fetch(
+    new Request("https://leaderbeard.example/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }),
+    }),
+    env,
+  );
+  assert.equal(notifRes.status, 202);
+
+  const parseErrRes = await handler.fetch(
+    new Request("https://leaderbeard.example/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{bad-json",
+    }),
+    env,
+  );
+  assert.equal(parseErrRes.status, 400);
+});

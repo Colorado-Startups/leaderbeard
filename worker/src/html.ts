@@ -536,7 +536,7 @@ export function renderLeaderboardHtml(
 
     <footer>
       <span>${escapeHtml(AI_DISCLOSURE)}</span>
-      <span> | <a href="/directory.json">directory.json</a> | <a href="/stats.json">stats.json</a></span>
+      <span> | <a href="/forge">Forge Setup UI</a> | <a href="/mcp">MCP</a> | <a href="/directory.json">directory.json</a> | <a href="/stats.json">stats.json</a></span>
     </footer>
   </main>
 
