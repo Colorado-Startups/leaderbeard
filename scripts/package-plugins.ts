@@ -24,11 +24,13 @@ export interface PackagePluginsResult {
   readonly outDir?: string;
 }
 
-export function packagePlugins(options: { endpointUrl?: string; outDir?: string } = {}): PackagePluginsResult {
-  const endpointUrl = options.endpointUrl ?? DEFAULT_MCP_URL;
-  validateSafeMcpEndpoint(endpointUrl);
+export function packagePlugins(options: { endpointUrl?: string; outDir?: string; repoRoot?: string } = {}): PackagePluginsResult {
+  const endpointUrl = validateSafeMcpEndpoint(options.endpointUrl ?? DEFAULT_MCP_URL).href;
+  const stdioArgs = options.repoRoot
+    ? [join(options.repoRoot, "mcp", "stdio-server.ts")]
+    : undefined;
 
-  const surfaces = buildAllSurfaceConfigs({ endpointUrl });
+  const surfaces = buildAllSurfaceConfigs({ endpointUrl, stdioArgs });
   if (surfaces.length < 13) {
     throw new Error(`Expected at least 13 AI Desktop surfaces, got ${surfaces.length}`);
   }
@@ -92,7 +94,8 @@ function main(): void {
   }
   const endpointUrl = getArgValue(argv, "--endpoint");
   const outDir = getArgValue(argv, "--out");
-  const result = packagePlugins({ endpointUrl, outDir });
+  const repoRoot = getArgValue(argv, "--repo-root");
+  const result = packagePlugins({ endpointUrl, outDir, repoRoot });
 
   if (argv.includes("--json")) {
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);

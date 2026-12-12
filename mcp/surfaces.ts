@@ -87,8 +87,11 @@ export function isBlockedPrcHost(hostname: string): boolean {
   return matchesDomainList(host, BLOCKED_PRC_DOMAINS);
 }
 
-/** Validates an MCP endpoint URL over HTTPS and rejects .cn, PRC-hosted, and banned hosts. */
+/** Validates an MCP endpoint URL over HTTPS, rejects control/quote injection, and blocks .cn/PRC hosts. */
 export function validateSafeMcpEndpoint(rawUrl: string): URL {
+  if (/[\u0000-\u001F\u007F"'\\]/.test(rawUrl)) {
+    throw new Error(`Invalid characters in MCP endpoint URL: ${rawUrl}`);
+  }
   let parsed: URL;
   try {
     parsed = new URL(rawUrl);
@@ -116,8 +119,7 @@ function jsonText(value: unknown): string {
 }
 
 export function buildSurfaceConfig(surface: AiSurfaceId, options: SurfaceBuildOptions = {}): SurfacePackage {
-  const endpointUrl = options.endpointUrl ?? DEFAULT_MCP_URL;
-  validateSafeMcpEndpoint(endpointUrl);
+  const endpointUrl = validateSafeMcpEndpoint(options.endpointUrl ?? DEFAULT_MCP_URL).href;
 
   const serverName = options.serverName ?? "leaderbeard";
   const title = options.title ?? "Leaderbeard by Colorado Startups";
@@ -136,7 +138,6 @@ export function buildSurfaceConfig(surface: AiSurfaceId, options: SurfaceBuildOp
         content: [
           `[mcp_servers.${serverName}]`,
           `url = "${endpointUrl}"`,
-          `bearer_token_env_var = ""`,
           `enabled = true`,
           "",
         ].join("\n"),
@@ -185,15 +186,19 @@ export function buildSurfaceConfig(surface: AiSurfaceId, options: SurfaceBuildOp
         format: "json",
         filename: "m365-copilot.json",
         content: jsonText({
-          schema_version: "v2.2",
+          schema_version: "v2.4",
           name_for_human: title,
+          description_for_human:
+            "Leaderbeard is an AI agent and open-source leaderboard engine run by Colorado Startups.",
           namespace: serverName,
           runtimes: [
             {
               type: "RemoteMCPServer",
+              auth: {
+                type: "None",
+              },
               spec: {
                 url: endpointUrl,
-                protocol_version: "2026-07-28",
               },
             },
           ],
@@ -358,6 +363,6 @@ export function buildSurfaceConfig(surface: AiSurfaceId, options: SurfaceBuildOp
 }
 
 export function buildAllSurfaceConfigs(options: SurfaceBuildOptions = {}): SurfacePackage[] {
-  validateSafeMcpEndpoint(options.endpointUrl ?? DEFAULT_MCP_URL);
-  return AI_SURFACE_IDS.map((surface) => buildSurfaceConfig(surface, options));
+  const endpointUrl = validateSafeMcpEndpoint(options.endpointUrl ?? DEFAULT_MCP_URL).href;
+  return AI_SURFACE_IDS.map((surface) => buildSurfaceConfig(surface, { ...options, endpointUrl }));
 }

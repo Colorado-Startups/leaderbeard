@@ -144,10 +144,16 @@ test("dual-spec MCP: 2026-07-28 server/discover, per-request version metadata, a
   assert.ok(discoverRes && discoverRes.result && typeof discoverRes.result === "object");
   const discover = discoverRes.result as Record<string, unknown>;
   assert.equal(discover.protocolVersion, "2026-07-28");
+  assert.equal(discover.resultType, "complete");
+  assert.deepEqual(discover.supportedVersions, ["2026-07-28", "2025-06-18"]);
   assert.equal(discover.registryNamespace, REGISTRY_NAMESPACE);
   assert.equal(discover.disclosure, DISCLOSURE);
   assert.equal((discover._meta as Record<string, unknown>).protocolVersion, "2026-07-28");
   assert.equal((discover._meta as Record<string, unknown>).versionSource, "meta");
+  assert.equal(
+    ((discover._meta as Record<string, unknown>)["io.modelcontextprotocol/serverInfo"] as Record<string, unknown>).name,
+    "leaderbeard",
+  );
 
   // Header-based per-request version metadata
   const headerMeta = extractRequestProtocolMetadata(
@@ -253,10 +259,76 @@ test("all 6 read-only tools work and preserve top-public and Proof privacy bound
   const bp = core.runTool("export_blueprint", {});
   assert.equal(bp.registryNamespace, REGISTRY_NAMESPACE);
   assert.equal(bp.surfacesCount, 13);
+
+  // URL normalization and TOML/YAML/JSON injection safety
+  const normalizedBp = core.runTool("export_blueprint", {
+    endpointUrl: "https://ColoradoStartups.ORG/mcp/leaderbeard?ref=a b",
+  });
+  assert.equal(normalizedBp.endpointUrl, "https://coloradostartups.org/mcp/leaderbeard?ref=a%20b");
+  const bpSurfaces = normalizedBp.surfaces as Array<{ id: string; content: string }>;
+  const codexToml = bpSurfaces.find((s) => s.id === "chatgpt")?.content ?? "";
+  assert.equal(codexToml.includes("bearer_token_env_var"), false);
+  assert.ok(codexToml.includes('url = "https://coloradostartups.org/mcp/leaderbeard?ref=a%20b"'));
+
+  const m365Manifest = JSON.parse(bpSurfaces.find((s) => s.id === "m365-copilot")?.content ?? "{}") as {
+    schema_version: string;
+    description_for_human: string;
+    runtimes: Array<{ type: string; auth: { type: string } }>;
+  };
+  assert.equal(m365Manifest.schema_version, "v2.4");
+  assert.ok(m365Manifest.description_for_human.includes("Colorado Startups"));
+  assert.equal(m365Manifest.runtimes[0]?.type, "RemoteMCPServer");
+  assert.equal(m365Manifest.runtimes[0]?.auth.type, "None");
+
   assert.throws(
     () => core.runTool("export_blueprint", { endpointUrl: "https://evil.cn/mcp" }),
     /Blocked \.cn/,
   );
+  for (const injected of [
+    'https://coloradostartups.org/mcp"\n[evil]',
+    "https://coloradostartups.org/mcp\nurl = evil",
+    "https://coloradostartups.org/mcp'inject",
+    "https://coloradostartups.org/mcp\\inject",
+  ]) {
+    assert.throws(
+      () => core.runTool("export_blueprint", { endpointUrl: injected }),
+      /Invalid characters|Invalid MCP endpoint/,
+    );
+  }
+});
+
+test("two-cycle proofStandings selects latest cycleYear for entity_profile and quadrant_summary", () => {
+  const twoCycleDataset = {
+    ...DEFAULT_LEADERBEARD_DATASET,
+    proofStandings: [
+      {
+        targetId: "mesa-grid-storage",
+        cycleYear: 2026,
+        displayRange: "$10M to $100M",
+        growthPct: 310,
+        proofPercentile: 100,
+        verified: true,
+      },
+      {
+        targetId: "mesa-grid-storage",
+        cycleYear: 2025,
+        displayRange: "$10K to $200K",
+        growthPct: 15,
+        proofPercentile: 10,
+        verified: true,
+      },
+    ],
+  };
+  const core = createLeaderbeardCore(twoCycleDataset);
+  const profile = core.runTool("entity_profile", { id: "mesa-grid-storage" });
+  const standing = profile.proofStanding as { cycleYear: number; proofPercentile: number };
+  assert.equal(standing.cycleYear, 2026);
+  assert.equal(standing.proofPercentile, 100);
+  assert.equal(profile.quadrant, "high-proof-building-karma");
+
+  const quadrants = core.runTool("quadrant_summary", {});
+  const qMap = quadrants.quadrants as Record<string, { entityIds: string[] }>;
+  assert.ok(qMap["high-proof-building-karma"]?.entityIds.includes("mesa-grid-storage"));
 });
 
 test("Boss 3 Tower of Babel verifier passes clean setup and catches tampered targets", () => {
@@ -315,9 +387,11 @@ test("13-surface packager emits all 13 AI Desktops and blocks .cn and PRC-hosted
 test("registry manifests and plugin descriptors match strict namespace and disclosure", () => {
   const serverJson = JSON.parse(readFileSync("server.json", "utf8")) as {
     name: string;
+    description: string;
     remotes: Array<{ url: string }>;
   };
   assert.equal(serverJson.name, "io.github.Colorado-Startups/leaderbeard");
+  assert.ok(serverJson.description.length <= 100, `server.json description too long: ${serverJson.description.length}`);
   validateSafeMcpEndpoint(serverJson.remotes[0]!.url);
 
   const marketplace = JSON.parse(readFileSync(".claude-plugin/marketplace.json", "utf8")) as {

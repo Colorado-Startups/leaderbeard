@@ -40,6 +40,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
+          cache: npm
 
       - name: Install dependencies
         run: npm ci
@@ -73,6 +74,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
+          cache: npm
 
       - name: Install cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
@@ -111,20 +113,45 @@ jobs:
             --header 'Content-Type: application/json' \
             --header 'Accept: application/json, text/event-stream' \
             --header 'MCP-Protocol-Version: 2026-07-28' \
-            --data '{"jsonrpc":"2.0","id":1,"method":"server/discover","params":{"_meta":{"protocolVersion":"2026-07-28"}}}' \
+            --header 'Mcp-Method: server/discover' \
+            --data '{"jsonrpc":"2.0","id":1,"method":"server/discover","params":{"_meta":{"protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}' \
             https://coloradostartups.org/mcp/leaderbeard) && [ "$status" = 200 ] && node - "$body" <<'NODE'
           const { readFileSync } = require("node:fs");
           const body = readFileSync(process.argv[2], "utf8");
-          const parsed = JSON.parse(body);
-          if (
-            parsed &&
-            parsed.jsonrpc === "2.0" &&
-            parsed.id === 1 &&
-            parsed.result &&
-            parsed.result.serverInfo &&
-            parsed.result.protocolVersion === "2026-07-28"
-          ) {
-            process.exit(0);
+          const frames = [body];
+          for (const frame of body.split(/\r?\n\r?\n/)) {
+            const data = frame
+              .split(/\r?\n/)
+              .filter((line) => line.startsWith("data:"))
+              .map((line) => line.slice(5).trimStart())
+              .join("\n");
+            if (data) frames.push(data);
+          }
+          for (const frame of frames) {
+            try {
+              const parsed = JSON.parse(frame);
+              const res = parsed && parsed.result;
+              const versions = Array.isArray(res && res.supportedVersions)
+                ? res.supportedVersions
+                : Array.isArray(res && res.supportedProtocolVersions)
+                  ? res.supportedProtocolVersions
+                  : [];
+              const hasServerInfo =
+                (res && res.serverInfo) ||
+                (res && res._meta && res._meta["io.modelcontextprotocol/serverInfo"]);
+              if (
+                parsed &&
+                parsed.jsonrpc === "2.0" &&
+                parsed.id === 1 &&
+                res &&
+                hasServerInfo &&
+                (res.protocolVersion === "2026-07-28" || versions.includes("2026-07-28"))
+              ) {
+                process.exit(0);
+              }
+            } catch {
+              // Ignore non-JSON frames.
+            }
           }
           process.exit(1);
           NODE

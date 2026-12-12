@@ -560,8 +560,7 @@ export function createLeaderbeardCore(dataset: LeaderbeardDataset = DEFAULT_LEAD
   handleMessage: (message: unknown, context?: RequestContext) => JsonRpcResponse | null;
   handlePayload: (payload: unknown, context?: RequestContext) => JsonRpcResponse | JsonRpcResponse[] | null;
 } {
-  const endpointUrl = dataset.endpointUrl ?? DEFAULT_MCP_URL;
-  validateSafeMcpEndpoint(endpointUrl);
+  const endpointUrl = validateSafeMcpEndpoint(dataset.endpointUrl ?? DEFAULT_MCP_URL).href;
 
   const config = sanitizeConfig(dataset.config);
   const weightSum = config.karma.criteria.reduce((sum, c) => sum + c.weight, 0);
@@ -591,7 +590,17 @@ export function createLeaderbeardCore(dataset: LeaderbeardDataset = DEFAULT_LEAD
   );
   const collectingIds = new Set<string>(karmaResult.collectingTargetIds);
   const gatedIds = new Set<string>(karmaResult.gatedTargetIds);
-  const proofById = new Map<string, PublicProofStanding>(verifiedStandings.map((s) => [s.targetId, s]));
+  const proofById = new Map<string, PublicProofStanding>();
+  for (const standing of verifiedStandings) {
+    const existing = proofById.get(standing.targetId);
+    if (
+      !existing ||
+      standing.cycleYear > existing.cycleYear ||
+      (standing.cycleYear === existing.cycleYear && standing.proofPercentile > existing.proofPercentile)
+    ) {
+      proofById.set(standing.targetId, standing);
+    }
+  }
 
   function runTool(name: unknown, rawArgs: unknown): Record<string, unknown> {
     if (!isToolName(name)) {
@@ -808,8 +817,9 @@ export function createLeaderbeardCore(dataset: LeaderbeardDataset = DEFAULT_LEAD
 
     // export_blueprint
     const surface = assertOptionalString(rawArgs.surface, "surface");
-    const targetEndpoint = assertOptionalString(rawArgs.endpointUrl, "endpointUrl") ?? endpointUrl;
-    validateSafeMcpEndpoint(targetEndpoint);
+    const targetEndpoint = validateSafeMcpEndpoint(
+      assertOptionalString(rawArgs.endpointUrl, "endpointUrl") ?? endpointUrl,
+    ).href;
 
     if (surface && !(AI_SURFACE_IDS as readonly string[]).includes(surface)) {
       throw new Error(`surface must be one of: ${AI_SURFACE_IDS.join(", ")}`);
@@ -869,7 +879,9 @@ export function createLeaderbeardCore(dataset: LeaderbeardDataset = DEFAULT_LEAD
         // MCP 2026-07-28 stateless server discovery + per-request version metadata.
         const discoverVersion = protoMeta.source === "default" ? "2026-07-28" : protoMeta.resolvedVersion;
         result = {
+          resultType: "complete",
           protocolVersion: discoverVersion,
+          supportedVersions: [...SUPPORTED_PROTOCOL_VERSIONS],
           supportedProtocolVersions: [...SUPPORTED_PROTOCOL_VERSIONS],
           serverInfo: SERVER_INFO,
           disclosure: DISCLOSURE,
@@ -888,6 +900,7 @@ export function createLeaderbeardCore(dataset: LeaderbeardDataset = DEFAULT_LEAD
           _meta: {
             ...responseMeta,
             protocolVersion: discoverVersion,
+            "io.modelcontextprotocol/serverInfo": SERVER_INFO,
           },
         };
       } else if (raw.method === "initialize") {
@@ -980,15 +993,27 @@ export function runBossTowerOfBabel(
   ) as JsonRpcResponse | null;
 
   const discoverResult = isRecord(discoverReply?.result) ? discoverReply.result : null;
-  if (!discoverResult || discoverResult.protocolVersion !== "2026-07-28") {
-    findings.push("MCP 2026-07-28 server/discover did not return protocolVersion 2026-07-28.");
+  const supportedVersions =
+    discoverResult && Array.isArray(discoverResult.supportedVersions)
+      ? discoverResult.supportedVersions
+      : [];
+  if (
+    !discoverResult ||
+    discoverResult.protocolVersion !== "2026-07-28" ||
+    !supportedVersions.includes("2026-07-28")
+  ) {
+    findings.push("MCP 2026-07-28 server/discover did not advertise protocolVersion 2026-07-28 in supportedVersions.");
   } else {
     checkedProtocols.push("2026-07-28");
   }
 
   const discoverMeta = discoverResult && isRecord(discoverResult._meta) ? discoverResult._meta : null;
-  if (!discoverMeta || discoverMeta.protocolVersion !== "2026-07-28") {
-    findings.push("MCP 2026-07-28 server/discover missing per-request _meta.protocolVersion.");
+  if (
+    !discoverMeta ||
+    discoverMeta.protocolVersion !== "2026-07-28" ||
+    !isRecord(discoverMeta["io.modelcontextprotocol/serverInfo"])
+  ) {
+    findings.push("MCP 2026-07-28 server/discover missing per-request _meta version or serverInfo.");
   }
 
   // 2. Probe MCP 2025-06-18 initialize handshake.
