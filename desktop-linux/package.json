@@ -1,0 +1,13 @@
+{
+  "name": "leaderbeard-desktop-linux",
+  "version": "1.0.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "description": "Free open-source Linux desktop wrapper (Tauri 2.13 + atomic 0600 AI Desktop config merger) for Leaderbeard.",
+  "scripts": {
+    "build:dist": "node scripts/build-dist.ts",
+    "check:dist": "node scripts/build-dist.ts --check",
+    "test": "node --test \"test/**/*.ts\""
+  }
+}
