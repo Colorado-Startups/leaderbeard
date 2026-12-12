@@ -89,19 +89,20 @@ export function runBossPhantomLedger(
   if (expired.length > 0) {
     findings.push(`Found ${expired.length} expired raw Proof submissions past 90-day purge deadline.`);
   }
-  const secretNotes = submissions.map((s) => s.privateNotes.trim()).filter((n) => n.length > 0);
+  const secretNotes = submissions.map((s) => s.privateNotes.trim()).filter((n) => n.length >= 4);
   for (const row of publicStandings) {
     if (!row.verified) {
       findings.push(`Unverified Proof standing exposed for ${row.targetId}.`);
     }
-    const serialized = JSON.stringify(row);
+    const rawKeys = Object.keys(row);
+    if (rawKeys.includes("privateNotes") || rawKeys.includes("amountUsd")) {
+      findings.push(`Public standing for ${row.targetId} exposed restricted key.`);
+    }
+    const stringValues = Object.values(row).filter((v): v is string => typeof v === "string");
     if (
-      serialized.includes("@") ||
-      serialized.includes("privateNotes") ||
-      serialized.includes("amountUsd") ||
-      secretNotes.some((note) => serialized.includes(note))
+      stringValues.some((v) => v.includes("@") || secretNotes.some((note) => v === note || (v === row.displayRange && v.includes(note))))
     ) {
-      findings.push(`Public standing for ${row.targetId} leaked restricted field.`);
+      findings.push(`Public standing for ${row.targetId} leaked restricted value.`);
     }
   }
   return {

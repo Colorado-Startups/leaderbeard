@@ -153,6 +153,10 @@ test("3-year Proof projections, 90-day purge, and Boss 1 Phantom Ledger", () => 
   assert.equal(tied[0]?.proofPercentile, tied[1]?.proofPercentile);
   assert.equal(selectExpiredProofIds(noPurgeField, "2026-08-01T00:00:00.000Z").length, 2);
 
+  // Private note matching a normal JSON key ("verified") must not trigger false positive
+  const keyNamedNote: RawProofSubmission[] = [{ ...submissions[0]!, privateNotes: "verified" }];
+  assert.equal(runBossPhantomLedger(standings, keyNamedNote, "2026-06-01T00:00:00.000Z").defeated, true);
+
   assert.equal(runBossPhantomLedger(standings, submissions, "2026-06-01T00:00:00.000Z").defeated, true);
   assert.equal(runBossPhantomLedger(standings, submissions, "2026-08-01T00:00:00.000Z").defeated, false);
   assert.equal(
