@@ -2,7 +2,7 @@
   "mcpServers": {
     "leaderbeard": {
       "type": "http",
-      "url": "https://coloradostartups.org/mcp/leaderbeard"
+      "url": "https://leaderbeard-demo.coloradostartups.workers.dev/mcp"
     }
   }
 }
