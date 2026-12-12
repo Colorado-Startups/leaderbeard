@@ -1,0 +1,46 @@
+{
+  "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
+  "name": "leaderbeard-demo",
+  "account_id": "437b80fdd39fee1c4daab6da32fa5aeb",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-11",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.05
+    }
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "leaderbeard-demo-db",
+      "database_id": "67078acd-804e-4e54-95c4-aa1a5e26b778",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "ASSETS_BUCKET",
+      "bucket_name": "leaderbeard-demo-assets"
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "0 3 * * *",
+      "0 13 * * 1"
+    ]
+  },
+  "vars": {
+    "COMMUNITY_NAME": "Colorado Ecosystem Demo",
+    "SITE_URL": "https://leaderbeard-demo.coloradostartups.workers.dev",
+    "TOPIC": "startups",
+    "KEEPER_NAME": "Leaderbeard",
+    "VISIBILITY_MODE": "top-public"
+  }
+}
