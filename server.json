@@ -3,7 +3,7 @@
   "name": "io.github.Colorado-Startups/leaderbeard",
   "title": "Leaderbeard by Colorado Startups",
   "description": "Leaderbeard is an AI agent and open-source leaderboard engine run by Colorado Startups.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "repository": {
     "url": "https://github.com/Colorado-Startups/leaderbeard",
     "source": "github"
@@ -11,7 +11,7 @@
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://leaderbeard-demo.coloradostartups.workers.dev/mcp"
+      "url": "https://coloradostartups.org/mcp/leaderbeard"
     }
   ]
 }

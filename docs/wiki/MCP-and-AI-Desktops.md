@@ -4,10 +4,25 @@
 flowchart LR
   SPEC1["MCP 2026-07-28 (server/discover)"] --> CORE["Shared mcp/core.ts"]
   SPEC2["MCP 2025-06-18 (initialize)"] --> CORE
-  CORE --> HTTP["Cloudflare Worker /mcp + RFC 9728"]
+  CORE --> PROD["coloradostartups.org/mcp/leaderbeard (5 Unified Tools)"]
+  CORE --> HTTP["Community Template Worker /mcp (6 Tools)"]
   CORE --> STDIO["Local Stdio Server"]
   CORE --> PACK["13-Surface Config Packager"]
 ```
+
+## Live Production Endpoint (`1.0.1`)
+
+Endpoint: `https://coloradostartups.org/mcp/leaderbeard` (OIDC Registry `io.github.Colorado-Startups/leaderbeard`).
+
+| Tool | Purpose |
+| --- | --- |
+| `search_directory` | Filter Colorado Startup, Investor, and Sponsor directories by query, category, and region |
+| `entity_profile` | Fetch first-party profile, Proof readiness, and Bayesian Community Karma standing |
+| `proof_leaderboard_status` | Query March-to-April verified Proof (`$`) status and 90-day purge rules |
+| `karma_leaderboard` | Query Bayesian + 24-month decayed Community Karma tiers (`N >= 5`) |
+| `leaderboard_stats` | Summarize entity counts across directories and regions |
+
+## Standalone Community Template Tools (`mcp/`)
 
 | Tool | Purpose |
 | --- | --- |
