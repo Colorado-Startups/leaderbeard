@@ -1,0 +1,516 @@
+// SPDX-License-Identifier: Apache-2.0
+// Worker integration tests using Node 24+ built-in sqlite: zero PII/raw-$ leaks, 90d purge, and quorum/caution gating.
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { runBossPhantomLedger } from "../../src/proof.ts";
+import type { RawProofSubmission } from "../../src/types.ts";
+import { validateDirectoryEntities } from "../../src/validator.ts";
+import {
+  buildWorkerKarmaConfig,
+  recomputeAggregates,
+  type D1Database,
+  type D1PreparedStatement,
+  type D1Result,
+  type DirectoryPayload,
+  type R2Bucket,
+  type R2ObjectBody,
+  type R2PutOptions,
+  type StatsPayload,
+  type WorkerEnv,
+} from "../src/db.ts";
+import { createWorkerHandler, type WorkerHandler } from "../src/index.ts";
+
+const TEST_DIR = dirname(fileURLToPath(import.meta.url));
+const INIT_SQL = readFileSync(join(TEST_DIR, "../migrations/0001_init.sql"), "utf8");
+const SEED_SQL = readFileSync(join(TEST_DIR, "../migrations/0002_seed_demo.sql"), "utf8");
+
+function createSqliteD1Adapter(db: DatabaseSync): D1Database {
+  function makeStatement(query: string, bound: unknown[] = []): D1PreparedStatement {
+    return {
+      bind(...values: unknown[]): D1PreparedStatement {
+        return makeStatement(query, values);
+      },
+      async first<T = Record<string, unknown>>(colName?: string): Promise<T | null> {
+        const stmt = db.prepare(query);
+        const row = stmt.get(...(bound as never[])) as Record<string, unknown> | undefined;
+        if (!row) return null;
+        if (colName !== undefined) {
+          return (row[colName] as T | undefined) ?? null;
+        }
+        return row as T;
+      },
+      async run<T = Record<string, unknown>>(): Promise<D1Result<T>> {
+        const stmt = db.prepare(query);
+        const info = stmt.run(...(bound as never[]));
+        return {
+          results: [],
+          success: true,
+          meta: {
+            changes: Number(info.changes),
+            last_row_id: Number(info.lastInsertRowid),
+          },
+        };
+      },
+      async all<T = Record<string, unknown>>(): Promise<D1Result<T>> {
+        const stmt = db.prepare(query);
+        const rows = stmt.all(...(bound as never[])) as T[];
+        return {
+          results: rows,
+          success: true,
+        };
+      },
+      async raw<T = unknown[]>(): Promise<T[]> {
+        const stmt = db.prepare(query);
+        const rows = stmt.all(...(bound as never[])) as Record<string, unknown>[];
+        return rows.map((r) => Object.values(r)) as T[];
+      },
+    };
+  }
+
+  return {
+    prepare(query: string): D1PreparedStatement {
+      return makeStatement(query);
+    },
+    async batch<T = Record<string, unknown>>(statements: readonly D1PreparedStatement[]): Promise<D1Result<T>[]> {
+      const results: D1Result<T>[] = [];
+      db.exec("BEGIN");
+      try {
+        for (const stmt of statements) {
+          results.push(await stmt.run<T>());
+        }
+        db.exec("COMMIT");
+      } catch (error) {
+        db.exec("ROLLBACK");
+        throw error;
+      }
+      return results;
+    },
+    async exec(query: string): Promise<{ count: number; duration: number }> {
+      db.exec(query);
+      return { count: 1, duration: 0 };
+    },
+  };
+}
+
+function createMemoryR2Bucket(): { bucket: R2Bucket; objects: Map<string, string> } {
+  const objects = new Map<string, string>();
+  const bucket: R2Bucket = {
+    async get(key: string): Promise<R2ObjectBody | null> {
+      const text = objects.get(key);
+      if (text === undefined) return null;
+      return {
+        key,
+        size: text.length,
+        async text(): Promise<string> {
+          return text;
+        },
+        async json<T = unknown>(): Promise<T> {
+          return JSON.parse(text) as T;
+        },
+      };
+    },
+    async put(
+      key: string,
+      value: string | ArrayBuffer | ArrayBufferView | ReadableStream | null,
+      _options?: R2PutOptions,
+    ): Promise<unknown> {
+      if (typeof value === "string") {
+        objects.set(key, value);
+      } else if (value === null) {
+        objects.delete(key);
+      } else if (value instanceof ArrayBuffer) {
+        objects.set(key, new TextDecoder().decode(value));
+      } else if (ArrayBuffer.isView(value)) {
+        objects.set(key, new TextDecoder().decode(value));
+      }
+      return { key };
+    },
+    async delete(keys: string | readonly string[]): Promise<void> {
+      const list = typeof keys === "string" ? [keys] : keys;
+      for (const k of list) objects.delete(k);
+    },
+  };
+  return { bucket, objects };
+}
+
+function setupTestHarness(options: {
+  nowIso?: string;
+  turnstileSecret?: string;
+  allowDemoPreview?: boolean;
+  fetchImpl?: (input: string, init?: RequestInit) => Promise<Response>;
+} = {}): {
+  sqlite: DatabaseSync;
+  env: WorkerEnv;
+  r2Objects: Map<string, string>;
+  handler: WorkerHandler;
+  setNow: (iso: string) => void;
+} {
+  let currentNow = options.nowIso ?? "2026-12-11T12:00:00.000Z";
+  const sqlite = new DatabaseSync(":memory:");
+  sqlite.exec(INIT_SQL);
+  sqlite.exec(SEED_SQL);
+
+  const db = createSqliteD1Adapter(sqlite);
+  const { bucket, objects } = createMemoryR2Bucket();
+
+  const env: WorkerEnv = {
+    DB: db,
+    ASSETS_BUCKET: bucket,
+    COMMUNITY_NAME: "Colorado Ecosystem Demo",
+    SITE_URL: "https://leaderbeard-demo.coloradostartups.workers.dev",
+    TOPIC: "startups",
+    KEEPER_NAME: "Leaderbeard",
+    VISIBILITY_MODE: "top-public",
+    TURNSTILE_SECRET_KEY: options.turnstileSecret,
+    ALLOW_DEMO_TOKEN_PREVIEW: options.allowDemoPreview ? "true" : undefined,
+  };
+
+  const handler = createWorkerHandler({
+    now: () => currentNow,
+    fetchImpl: options.fetchImpl,
+  });
+
+  return {
+    sqlite,
+    env,
+    r2Objects: objects,
+    handler,
+    setNow(iso: string) {
+      currentNow = iso;
+    },
+  };
+}
+
+test("seeded directory is alphabetically sorted, validator-compliant, and hides <5 and caution tiers", async () => {
+  const { env, handler } = setupTestHarness();
+  await recomputeAggregates(env.DB, buildWorkerKarmaConfig(env), "2026-12-11T12:00:00.000Z");
+
+  const dirRes = await handler.fetch(new Request("https://leaderbeard.example/directory.json"), env);
+  assert.equal(dirRes.status, 200);
+  const dir = (await dirRes.json()) as DirectoryPayload;
+
+  assert.equal(dir.entities.length, 8);
+  const names = dir.entities.map((e) => e.name);
+  const sortedNames = [...names].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase(), "en"));
+  assert.deepEqual(names, sortedNames);
+
+  // Seeded directory satisfies core first-party HTTPS & uniqueness validator rules.
+  validateDirectoryEntities(
+    dir.entities.map((e) => ({
+      id: e.id,
+      name: e.name,
+      website: e.website,
+      region: e.region,
+      sector: e.sector,
+      description: e.description,
+      sources: e.sources,
+    })),
+  );
+
+  // <5 quorum entities remain collecting and hide Karma scores/tiers.
+  const clearCreek = dir.entities.find((e) => e.id === "clear-creek-bio");
+  assert.ok(clearCreek);
+  assert.equal(clearCreek.visibilityStatus, "collecting");
+  assert.equal(clearCreek.quorumProgress, "3/5");
+  assert.equal(clearCreek.quorumMet, false);
+  assert.equal(clearCreek.karma, null);
+
+  const pikesPeak = dir.entities.find((e) => e.id === "pikes-peak-cloud");
+  assert.ok(pikesPeak);
+  assert.equal(pikesPeak.visibilityStatus, "collecting");
+  assert.equal(pikesPeak.quorumProgress, "2/5");
+  assert.equal(pikesPeak.karma, null);
+
+  // Caution-tier entity stays gated in top-public mode (zero score or caution tier label exposed).
+  const frontRange = dir.entities.find((e) => e.id === "front-range-grid");
+  assert.ok(frontRange);
+  assert.equal(frontRange.visibilityStatus, "gated-caution");
+  assert.equal(frontRange.quorumMet, true);
+  assert.equal(frontRange.karma, null);
+  assert.equal(frontRange.quadrantId, "directory-only");
+
+  // Public stats endpoint reports league breakdowns and 3.0x synergy.
+  const statsRes = await handler.fetch(new Request("https://leaderbeard.example/stats.json"), env);
+  assert.equal(statsRes.status, 200);
+  const stats = (await statsRes.json()) as StatsPayload;
+  assert.equal(stats.totals.entities, 8);
+  assert.equal(stats.totals.publicKarmaEntities, 5);
+  assert.equal(stats.totals.collectingEntities, 2);
+  assert.equal(stats.totals.gatedCautionEntities, 1);
+  assert.equal(stats.totals.verifiedProofEntities, 5);
+  assert.equal(stats.integritySynergy.multiplier, 3.0);
+  assert.ok(stats.regionLeagues.length >= 4);
+  assert.ok(stats.cohortLeagues.length >= 3);
+
+  // Light-only #001970 navy-floor HTML includes key surfaces and never leaks caution labels.
+  const htmlRes = await handler.fetch(new Request("https://leaderbeard.example/"), env);
+  assert.equal(htmlRes.status, 200);
+  const html = await htmlRes.text();
+  assert.ok(html.includes("#001970"));
+  assert.ok(html.includes("light only"));
+  assert.ok(html.includes("Directory A-Z"));
+  assert.ok(html.includes("Region Leagues"));
+  assert.ok(html.includes("Cohort Leagues"));
+  assert.ok(html.includes("3/5 Collecting"));
+  assert.ok(html.includes("2D Proof ($) x Community Karma Quadrant"));
+  assert.ok(html.includes("Member-gated"));
+  assert.equal(html.includes("Rocky Path"), false);
+  assert.equal(html.includes("Greedy Goblin"), false);
+});
+
+test("zero PII or raw USD figures leak across public HTML and JSON endpoints", async () => {
+  const { sqlite, env, handler } = setupTestHarness({ allowDemoPreview: true });
+
+  // Submit a private Proof ($) sheet with a distinctive exact USD figure and private note.
+  const proofRes = await handler.fetch(
+    new Request("https://leaderbeard.example/api/proof-intake", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        targetId: "pikes-peak-cloud",
+        cycleYear: 2026,
+        amountUsd: 7345123,
+        growthPct: 312,
+        privateNotes: "confidential-ledger-secret-9876",
+        turnstileToken: "valid-demo-turnstile-token",
+      }),
+    }),
+    env,
+  );
+  assert.equal(proofRes.status, 201);
+  const proofJson = (await proofRes.json()) as Record<string, unknown>;
+  assert.equal(proofJson["displayRange"], "$1M to $10M");
+  assert.equal("amountUsd" in proofJson, false);
+  assert.equal("privateNotes" in proofJson, false);
+
+  // Submit a rating with a distinctive email address.
+  const rateRes = await handler.fetch(
+    new Request("https://leaderbeard.example/api/ratings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        targetId: "clear-creek-bio",
+        email: "unique-founder-email@example.org",
+        turnstileToken: "valid-demo-turnstile-token",
+        criteria: {
+          product_innovation: 5,
+          customer_traction: 5,
+          founder_grit: 5,
+          colorado_impact: 5,
+          team_culture: 5,
+          market_ambition: 5,
+          momentum: 5,
+        },
+      }),
+    }),
+    env,
+  );
+  assert.equal(rateRes.status, 202);
+  const rateJson = (await rateRes.json()) as { previewToken: string };
+  assert.ok(rateJson.previewToken.length >= 32);
+
+  // Confirm 1-click verification token via GET.
+  const confirmRes = await handler.fetch(
+    new Request(`https://leaderbeard.example/api/ratings?token=${encodeURIComponent(rateJson.previewToken)}`),
+    env,
+  );
+  assert.equal(confirmRes.status, 200);
+
+  // Re-using the same 1-click token must be rejected.
+  const replayRes = await handler.fetch(
+    new Request(`https://leaderbeard.example/api/ratings?token=${encodeURIComponent(rateJson.previewToken)}`),
+    env,
+  );
+  assert.equal(replayRes.status, 409);
+
+  // Inspect all public endpoints for zero leaks of PII, raw USD, or private notes.
+  const [htmlText, dirText, statsText] = await Promise.all([
+    handler.fetch(new Request("https://leaderbeard.example/"), env).then((r) => r.text()),
+    handler.fetch(new Request("https://leaderbeard.example/directory.json"), env).then((r) => r.text()),
+    handler.fetch(new Request("https://leaderbeard.example/stats.json"), env).then((r) => r.text()),
+  ]);
+
+  const forbiddenStrings = [
+    "unique-founder-email@example.org",
+    "7345123",
+    "confidential-ledger-secret-9876",
+    "Private demo intake ledger",
+    "4200000",
+    "18500000",
+    "demo-hash-",
+  ];
+  for (const forbidden of forbiddenStrings) {
+    assert.equal(htmlText.includes(forbidden), false, `HTML leaked ${forbidden}`);
+    assert.equal(dirText.includes(forbidden), false, `directory.json leaked ${forbidden}`);
+    assert.equal(statsText.includes(forbidden), false, `stats.json leaked ${forbidden}`);
+  }
+
+  // Raw email must not even exist in SQLite tables.
+  const tokenRow = sqlite.prepare("SELECT rater_hash FROM rating_tokens LIMIT 1").get() as { rater_hash: string };
+  assert.equal(tokenRow.rater_hash.includes("@"), false);
+  assert.equal(tokenRow.rater_hash.length, 64);
+
+  // Verify Boss 1 Phantom Ledger audit passes on public Proof standings.
+  const dirPayload = JSON.parse(dirText) as DirectoryPayload;
+  const publicStandings = dirPayload.entities.flatMap((e) =>
+    e.proof ? [{ targetId: e.id, ...e.proof }] : [],
+  );
+  const rawProofs = sqlite
+    .prepare(
+      "SELECT id, target_id, cycle_year, amount_usd, growth_pct, private_notes, submitted_at, published_at, purge_after, verified FROM proof_submissions",
+    )
+    .all() as Array<{
+    id: string;
+    target_id: string;
+    cycle_year: number;
+    amount_usd: number;
+    growth_pct: number | null;
+    private_notes: string;
+    submitted_at: string;
+    published_at: string | null;
+    purge_after: string | null;
+    verified: number;
+  }>;
+  const mappedSubmissions: RawProofSubmission[] = rawProofs.map((r) => ({
+    id: r.id,
+    targetId: r.target_id,
+    cycleYear: r.cycle_year,
+    amountUsd: r.amount_usd,
+    growthPct: r.growth_pct,
+    privateNotes: r.private_notes,
+    submittedAt: r.submitted_at,
+    publishedAt: r.published_at,
+    purgeAfter: r.purge_after,
+    verified: r.verified === 1,
+  }));
+  const boss1 = runBossPhantomLedger(publicStandings, mappedSubmissions, "2026-12-11T12:00:00.000Z");
+  assert.equal(boss1.defeated, true, boss1.findings.join("; "));
+});
+
+test("Turnstile verification rejects missing or failed challenges", async () => {
+  const { env, handler } = setupTestHarness({
+    turnstileSecret: "test-secret-for-mock-fetch",
+    fetchImpl: async () => Response.json({ success: false }),
+  });
+
+  const missingTokenRes = await handler.fetch(
+    new Request("https://leaderbeard.example/api/ratings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        targetId: "alpine-compute",
+        email: "member@example.org",
+        criteria: {
+          product_innovation: 5,
+          customer_traction: 5,
+          founder_grit: 5,
+          colorado_impact: 5,
+          team_culture: 5,
+          market_ambition: 5,
+          momentum: 5,
+        },
+      }),
+    }),
+    env,
+  );
+  assert.equal(missingTokenRes.status, 403);
+
+  const rejectedChallengeRes = await handler.fetch(
+    new Request("https://leaderbeard.example/api/ratings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        targetId: "alpine-compute",
+        email: "member@example.org",
+        turnstileToken: "bot-challenge-response",
+        criteria: {
+          product_innovation: 5,
+          customer_traction: 5,
+          founder_grit: 5,
+          colorado_impact: 5,
+          team_culture: 5,
+          market_ambition: 5,
+          momentum: 5,
+        },
+      }),
+    }),
+    env,
+  );
+  assert.equal(rejectedChallengeRes.status, 403);
+});
+
+test("scheduled cron purges raw proof_submissions past 90d while preserving public aggregates and R2 snapshots", async () => {
+  const { sqlite, env, r2Objects, handler, setNow } = setupTestHarness();
+
+  // Insert an older verified Proof submission whose 90-day purge window passed in July 2026.
+  sqlite
+    .prepare(
+      `INSERT INTO proof_submissions (
+        id, target_id, cycle_year, amount_usd, growth_pct, private_notes, submitted_at, published_at, purge_after, verified
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      "ps-expired-2025",
+      "poudre-valley-ai",
+      2025,
+      915000,
+      195,
+      "expired-raw-sheet-secret",
+      "2026-03-10T00:00:00.000Z",
+      "2026-04-01T00:00:00.000Z",
+      "2026-06-30T00:00:00.000Z",
+      1,
+    );
+
+  // Materialize aggregates before purge so public Proof range is recorded.
+  setNow("2026-05-01T00:00:00.000Z");
+  await recomputeAggregates(env.DB, buildWorkerKarmaConfig(env), "2026-05-01T00:00:00.000Z");
+
+  // Advance clock past 90d purge deadline (2026-07-05) and run daily purge cron.
+  setNow("2026-07-05T03:00:00.000Z");
+  await handler.scheduled(
+    {
+      cron: "0 3 * * *",
+      scheduledTime: Date.parse("2026-07-05T03:00:00.000Z"),
+      noRetry() {},
+    },
+    env,
+  );
+
+  // Expired raw submission must be deleted; unexpired 2027 rows stay until their purge date.
+  const expiredRow = sqlite.prepare("SELECT id FROM proof_submissions WHERE id = 'ps-expired-2025'").get();
+  assert.equal(expiredRow, undefined);
+  const unexpiredCount = sqlite
+    .prepare("SELECT COUNT(*) AS cnt FROM proof_submissions WHERE purge_after = '2027-03-01T00:00:00.000Z'")
+    .get() as { cnt: number };
+  assert.equal(unexpiredCount.cnt, 5);
+
+  // Public aggregate Proof standing for poudre-valley-ai remains intact after raw sheet deletion.
+  const dirAfterPurge = (await handler
+    .fetch(new Request("https://leaderbeard.example/directory.json"), env)
+    .then((r) => r.json())) as DirectoryPayload;
+  const poudre = dirAfterPurge.entities.find((e) => e.id === "poudre-valley-ai");
+  assert.ok(poudre?.proof);
+  assert.equal(poudre.proof.displayRange, "$200K to $1M");
+
+  // Run weekly Monday cron and verify sanitized R2 snapshots exist.
+  await handler.scheduled(
+    {
+      cron: "0 13 * * 1",
+      scheduledTime: Date.parse("2026-07-06T13:00:00.000Z"),
+      noRetry() {},
+    },
+    env,
+  );
+  const r2Dir = r2Objects.get("snapshots/latest-directory.json");
+  const r2Stats = r2Objects.get("snapshots/latest-stats.json");
+  assert.ok(r2Dir && r2Dir.includes("Colorado Ecosystem Demo"));
+  assert.ok(r2Stats && r2Stats.includes("integritySynergy"));
+  assert.equal(r2Dir.includes("915000"), false);
+  assert.equal(r2Dir.includes("expired-raw-sheet-secret"), false);
+});

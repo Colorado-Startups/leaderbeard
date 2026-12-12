@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: Apache-2.0
+// Cloudflare Worker entrypoint: HTML dashboard, public JSON endpoints, rating & proof intake, and scheduled 90d purge.
+
+import { DEFAULT_MIN_PUBLIC_RATINGS } from "../../src/tiers.ts";
+import {
+  buildDirectoryPayload,
+  buildStatsPayload,
+  buildWorkerKarmaConfig,
+  getPublicDirectory,
+  recomputeAggregates,
+  writePublicSnapshotToR2,
+  type ExecutionContext,
+  type ScheduledController,
+  type WorkerEnv,
+} from "./db.ts";
+import { renderLeaderboardHtml } from "./html.ts";
+import { handleProofIntake, purgeExpiredProofSubmissions } from "./proof-intake.ts";
+import { handleRatingsRequest, type FetchLike } from "./ratings.ts";
+
+export interface WorkerDeps {
+  readonly now?: () => string;
+  readonly fetchImpl?: FetchLike;
+}
+
+export interface WorkerHandler {
+  fetch(request: Request, env: WorkerEnv, ctx?: ExecutionContext): Promise<Response>;
+  scheduled(controller: ScheduledController, env: WorkerEnv, ctx?: ExecutionContext): Promise<void>;
+}
+
+const SECURITY_HEADERS: Readonly<Record<string, string>> = {
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "X-Frame-Options": "DENY",
+};
+
+function jsonWithHeaders(data: unknown, status = 200, cacheControl = "public, max-age=60"): Response {
+  return Response.json(data, {
+    status,
+    headers: {
+      ...SECURITY_HEADERS,
+      "Cache-Control": cacheControl,
+    },
+  });
+}
+
+export function createWorkerHandler(deps: WorkerDeps = {}): WorkerHandler {
+  const now = deps.now ?? (() => new Date().toISOString());
+  const fetchImpl = deps.fetchImpl ?? fetch;
+
+  return {
+    async fetch(request: Request, env: WorkerEnv): Promise<Response> {
+      const url = new URL(request.url);
+      const karmaConfig = buildWorkerKarmaConfig(env);
+      const nowIso = now();
+
+      try {
+        if (request.method === "GET" && url.pathname === "/healthz") {
+          return jsonWithHeaders({
+            ok: true,
+            service: "leaderbeard-demo",
+            minPublicRatings: DEFAULT_MIN_PUBLIC_RATINGS,
+          });
+        }
+
+        if (request.method === "GET" && url.pathname === "/") {
+          const entities = await getPublicDirectory(env.DB, karmaConfig);
+          const stats = buildStatsPayload(env, entities, karmaConfig, nowIso);
+          const html = renderLeaderboardHtml(entities, stats, karmaConfig);
+          return new Response(html, {
+            status: 200,
+            headers: {
+              ...SECURITY_HEADERS,
+              "Content-Type": "text/html; charset=utf-8",
+              "Cache-Control": "public, max-age=60",
+            },
+          });
+        }
+
+        if (request.method === "GET" && url.pathname === "/directory.json") {
+          const entities = await getPublicDirectory(env.DB, karmaConfig);
+          return jsonWithHeaders(buildDirectoryPayload(env, entities, nowIso));
+        }
+
+        if (request.method === "GET" && url.pathname === "/stats.json") {
+          const entities = await getPublicDirectory(env.DB, karmaConfig);
+          return jsonWithHeaders(buildStatsPayload(env, entities, karmaConfig, nowIso));
+        }
+
+        if (url.pathname === "/api/ratings") {
+          const response = await handleRatingsRequest(request, env, karmaConfig, nowIso, fetchImpl);
+          return response;
+        }
+
+        if (url.pathname === "/api/proof-intake") {
+          return await handleProofIntake(request, env, nowIso, fetchImpl);
+        }
+
+        return jsonWithHeaders({ ok: false, error: "Not found." }, 404, "no-store");
+      } catch (error) {
+        console.error(
+          JSON.stringify({
+            message: "worker fetch failed",
+            path: url.pathname,
+            method: request.method,
+            error: error instanceof Error ? error.message : String(error),
+          }),
+        );
+        return jsonWithHeaders({ ok: false, error: "Internal server error." }, 500, "no-store");
+      }
+    },
+
+    async scheduled(controller: ScheduledController, env: WorkerEnv): Promise<void> {
+      const nowIso = now();
+      const karmaConfig = buildWorkerKarmaConfig(env);
+
+      const purge = await purgeExpiredProofSubmissions(env.DB, nowIso);
+      await recomputeAggregates(env.DB, karmaConfig, nowIso);
+
+      const isWeeklyMonday = controller.cron.trim().endsWith("1");
+      if (isWeeklyMonday || purge.purgedProofCount > 0) {
+        await writePublicSnapshotToR2(env, karmaConfig, nowIso);
+      }
+
+      console.log(
+        JSON.stringify({
+          message: "scheduled maintenance complete",
+          cron: controller.cron,
+          nowIso,
+          purgedProofCount: purge.purgedProofCount,
+          purgedTokensCount: purge.purgedTokensCount,
+          wroteR2Snapshot: isWeeklyMonday || purge.purgedProofCount > 0,
+        }),
+      );
+    },
+  };
+}
+
+const defaultWorker = createWorkerHandler();
+export default defaultWorker;
