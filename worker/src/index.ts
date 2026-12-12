@@ -35,6 +35,12 @@ export interface WorkerHandler {
   scheduled(controller: ScheduledController, env: WorkerEnv, ctx?: ExecutionContext): Promise<void>;
 }
 
+const FORGE_CSP =
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'";
+
+const FAVICON_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#001970"/><path d="M9 22L16 8l7 14H9z" fill="#FFD100"/></svg>';
+
 const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "strict-origin-when-cross-origin",
@@ -84,6 +90,17 @@ export function createWorkerHandler(deps: WorkerDeps = {}): WorkerHandler {
           });
         }
 
+        if (request.method === "GET" && url.pathname === "/favicon.ico") {
+          return new Response(FAVICON_SVG, {
+            status: 200,
+            headers: {
+              ...SECURITY_HEADERS,
+              "Content-Type": "image/svg+xml; charset=utf-8",
+              "Cache-Control": "public, max-age=86400",
+            },
+          });
+        }
+
         if (request.method === "GET" && url.pathname === "/forge") {
           const baseState = createInitialForgeState("startups");
           const siteUrl = env.SITE_URL ?? baseState.siteUrl;
@@ -102,6 +119,7 @@ export function createWorkerHandler(deps: WorkerDeps = {}): WorkerHandler {
             status: 200,
             headers: {
               ...SECURITY_HEADERS,
+              "Content-Security-Policy": FORGE_CSP,
               "Content-Type": "text/html; charset=utf-8",
               "Cache-Control": "public, max-age=60",
             },
