@@ -14,5 +14,5 @@ flowchart TB
 | --- | --- | --- |
 | Core Engine (`src/`) | `100%` Strict TypeScript (`Node >= 24`) | Directory validation, Proof projections, Bayesian + decay Karma, Boss audit checks |
 | Edge Runtime (`worker/`) | Cloudflare Workers + D1 + R2 + Turnstile + Email | Public HTML/JSON, verified rating intake, private Proof vault, 90-day auto-purge |
-| MCP Bridge (`mcp/`) | Dual-spec Streamable HTTP + Stdio TS | `2026-07-28` (`server/discover`) + `2025-06-18` (`initialize`) + 6 read-only tools |
+| MCP Bridge (`mcp/`) | Dual-spec Streamable HTTP + Stdio TS | `2026-07-28` (`server/discover`) + `2025-06-18` (`initialize`); `6` template tools / `5` live production tools |
 | Linux Desktop (`desktop-linux/`) | Tauri `2.13` (`TS ~85%` + Thin Rust `~450 LOC`) | Free open-source desktop installer and atomic `0600` AI CLI config merger |

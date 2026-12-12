@@ -1,13 +1,13 @@
 # Leaderbeard Visual Wiki
 
-Leaderbeard is an AI agent and open-source leaderboard engine run by Colorado Startups.
+Leaderbeard is an AI agent and open-source leaderboard engine run by Colorado Startups (`v1.0.1`).
 
 ```mermaid
 flowchart LR
   OSS["Colorado-Startups/leaderbeard (Apache-2.0)"] --> C1["startup-leaderboard (Ascendus)"]
   OSS --> C2["investor-leaderboard (Venturus)"]
   OSS --> C3["sponsor-leaderboard (Sponsorus)"]
-  OSS --> AI["13+ Verified AI Desktops (/mcp)"]
+  OSS --> AI["13+ Verified AI Desktops (/mcp/leaderbeard)"]
   OSS --> LIN["Free Linux Desktop App (.deb / AppImage)"]
 ```
 
@@ -18,4 +18,13 @@ flowchart LR
 | [Architecture](Architecture.md) | GitHub, Cloudflare Free Edge (Workers + D1 + R2 + Turnstile), and strict TypeScript layout |
 | [Dual-Pillar Scoring](Dual-Pillar-Scoring.md) | Verified Directory, Annual 3-year Proof (`$`), and always-on Community Karma math |
 | [Forge of Standings Game](Forge-of-Standings-Game.md) | 5-Quest Setup, Balatro Synergy Deck, and 3 Real Audit Boss Battles |
-| [MCP and AI Desktops](MCP-and-AI-Desktops.md) | Dual-spec `/mcp` (`2026-07-28` and `2025-06-18`), stdio, and OIDC `server.json` |
+| [MCP and AI Desktops](MCP-and-AI-Desktops.md) | Live `/mcp/leaderbeard` (`5` tools), template `mcp/` (`6` tools), stdio, and OIDC `server.json` |
+
+## Autonomous Operations
+
+| Workspace | Target |
+| --- | --- |
+| Features & Roadmap | [Project Board #38](https://github.com/orgs/Colorado-Startups/projects/38) |
+| Bugs, Fixes & Blockers | [Repository Issues](https://github.com/Colorado-Startups/leaderbeard/issues) |
+| Live MCP Endpoint | `https://coloradostartups.org/mcp/leaderbeard` |
+| Official MCP Registry | `io.github.Colorado-Startups/leaderbeard` |

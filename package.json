@@ -1,6 +1,6 @@
 {
   "name": "leaderbeard",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "Apache-2.0",
   "type": "module",
   "description": "Open-source dual-pillar (Proof $ + Community Karma) leaderboard engine, Forge of Standings setup game, 13-surface MCP, and Linux desktop app.",

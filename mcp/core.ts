@@ -144,7 +144,7 @@ export interface TowerOfBabelProbeOverrides {
 export const SERVER_INFO = {
   name: "leaderbeard",
   title: "Leaderbeard by Colorado Startups",
-  version: "1.0.0",
+  version: "1.0.1",
   description: DISCLOSURE,
 } as const;
 
