@@ -1,0 +1,166 @@
+name: mcp-registry
+
+# ADVISORY. Lists io.github.Colorado-Startups/leaderbeard in the official MCP Registry
+# (registry.modelcontextprotocol.io) from server.json using GitHub OIDC (zero secrets).
+# Namespace matching is case sensitive: io.github.Colorado-Startups/leaderbeard.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "server.json"
+      - "mcp/**"
+      - "scripts/**"
+      - "skills/**"
+      - "plugins/**"
+      - ".claude-plugin/**"
+      - ".github/workflows/mcp-registry.yml"
+  push:
+    branches: [main]
+    paths:
+      - "server.json"
+
+permissions: {}
+
+concurrency:
+  group: mcp-registry-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  validate:
+    name: node-24-mcp-checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run content checks, typecheck, MCP tests, and 13-surface packager
+        run: |
+          node --version
+          node tools/checks.ts --self-test
+          node tools/checks.ts
+          npx tsc --noEmit
+          node --test "mcp/**/*.ts"
+          node scripts/package-plugins.ts --check
+
+  publish:
+    name: mcp-registry-oidc
+    needs: validate
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: mcp-registry
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.21
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+          arch="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
+          archive="mcp-publisher_${os}_${arch}.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+          rm -f "$archive" "$archive.sigstore.json"
+
+      - name: Validate server.json
+        run: ./mcp-publisher validate
+
+      - name: Log in with GitHub OIDC
+        run: ./mcp-publisher login github-oidc
+
+      - name: Probe live dual-spec MCP endpoint
+        id: endpoint
+        run: |
+          set -euo pipefail
+          body="$(mktemp)"
+          trap 'rm -f "$body"' EXIT
+          status=unreachable
+          if status=$(curl --silent --show-error --max-time 15 --output "$body" --write-out '%{http_code}' \
+            --header 'Content-Type: application/json' \
+            --header 'Accept: application/json, text/event-stream' \
+            --header 'MCP-Protocol-Version: 2026-07-28' \
+            --header 'Mcp-Method: server/discover' \
+            --data '{"jsonrpc":"2.0","id":1,"method":"server/discover","params":{"_meta":{"protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}' \
+            https://coloradostartups.org/mcp/leaderbeard) && [ "$status" = 200 ] && node - "$body" <<'NODE'
+          const { readFileSync } = require("node:fs");
+          const body = readFileSync(process.argv[2], "utf8");
+          const frames = [body];
+          for (const frame of body.split(/\r?\n\r?\n/)) {
+            const data = frame
+              .split(/\r?\n/)
+              .filter((line) => line.startsWith("data:"))
+              .map((line) => line.slice(5).trimStart())
+              .join("\n");
+            if (data) frames.push(data);
+          }
+          for (const frame of frames) {
+            try {
+              const parsed = JSON.parse(frame);
+              const res = parsed && parsed.result;
+              const versions = Array.isArray(res && res.supportedVersions)
+                ? res.supportedVersions
+                : Array.isArray(res && res.supportedProtocolVersions)
+                  ? res.supportedProtocolVersions
+                  : [];
+              const hasServerInfo =
+                (res && res.serverInfo) ||
+                (res && res._meta && res._meta["io.modelcontextprotocol/serverInfo"]);
+              if (
+                parsed &&
+                parsed.jsonrpc === "2.0" &&
+                parsed.id === 1 &&
+                res &&
+                hasServerInfo &&
+                (res.protocolVersion === "2026-07-28" || versions.includes("2026-07-28"))
+              ) {
+                process.exit(0);
+              }
+            } catch {
+              // Ignore non-JSON frames.
+            }
+          }
+          process.exit(1);
+          NODE
+          then
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Leaderbeard MCP server/discover is not ready (HTTP ${status:-unreachable}); skipping registry publish."
+          fi
+
+      - name: Publish to the MCP Registry
+        if: steps.endpoint.outputs.ready == 'true'
+        run: ./mcp-publisher publish
