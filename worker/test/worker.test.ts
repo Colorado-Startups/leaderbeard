@@ -870,11 +870,12 @@ test("/forge serves light-only Forge Setup UI and /mcp + RFC 9728 serve dual-spe
   );
   assert.equal(parseErrRes.status, 400);
 
-  // 9. GET /mcp honors media-range Accept negotiation (405 for SSE-only variants, 200 when JSON accepted)
+  // 9. GET /mcp honors RFC 9110 media-range Accept negotiation (405 for SSE-only, 200 when JSON accepted directly or via wildcard)
   for (const sseOnlyAccept of [
     "text/event-stream",
     "Text/Event-Stream",
     "text/event-stream, application/json;q=0",
+    "text/event-stream, */*, application/json;q=0",
     "text/event-stream, application/json-seq",
   ]) {
     const sseRes = await handler.fetch(
@@ -888,14 +889,20 @@ test("/forge serves light-only Forge Setup UI and /mcp + RFC 9728 serve dual-spe
     assert.equal(sseRes.headers.get("Allow"), "GET, POST, OPTIONS");
   }
 
-  const dualAcceptGetRes = await handler.fetch(
-    new Request("https://leaderbeard.example/mcp", {
-      method: "GET",
-      headers: { Accept: "application/json, text/event-stream" },
-    }),
-    env,
-  );
-  assert.equal(dualAcceptGetRes.status, 200);
+  for (const jsonAccept of [
+    "application/json, text/event-stream",
+    "Text/Event-Stream, application/*",
+    "Text/Event-Stream, */*;q=0.5",
+  ]) {
+    const dualAcceptGetRes = await handler.fetch(
+      new Request("https://leaderbeard.example/mcp", {
+        method: "GET",
+        headers: { Accept: jsonAccept },
+      }),
+      env,
+    );
+    assert.equal(dualAcceptGetRes.status, 200, `Expected 200 for Accept: ${jsonAccept}`);
+  }
 
   const claudeInitRes = await handler.fetch(
     new Request("https://leaderbeard.example/mcp", {

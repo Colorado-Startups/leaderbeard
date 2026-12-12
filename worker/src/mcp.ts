@@ -218,25 +218,41 @@ export function handleProtectedResourceMetadataRequest(request: Request, env: Wo
   });
 }
 
-function acceptsExactMediaType(acceptHeader: string, targetType: string): boolean {
-  const target = targetType.toLowerCase();
+function bestAcceptQuality(acceptHeader: string, targetType: string): number {
+  const [targetMain, targetSub] = targetType.toLowerCase().split("/");
+  let bestSpecificity = -1;
+  let bestQ = 0;
+
   for (const rawRange of acceptHeader.split(",")) {
     const parts = rawRange.split(";").map((part) => part.trim().toLowerCase());
     const mediaType = parts[0];
-    if (mediaType !== target) continue;
+    if (!mediaType) continue;
+    const [rangeMain, rangeSub] = mediaType.split("/");
+    let specificity = -1;
+    if (rangeMain === targetMain && rangeSub === targetSub) {
+      specificity = 3;
+    } else if (rangeMain === targetMain && rangeSub === "*") {
+      specificity = 2;
+    } else if (mediaType === "*/*") {
+      specificity = 1;
+    }
+    if (specificity < 0) continue;
+
     let q = 1;
     for (const param of parts.slice(1)) {
       const match = /^q\s*=\s*(.+)$/.exec(param);
       if (match) {
         const parsed = Number.parseFloat(match[1] ?? "");
-        if (!Number.isFinite(parsed) || parsed <= 0) {
-          q = 0;
-        }
+        q = Number.isFinite(parsed) && parsed > 0 ? Math.min(1, parsed) : 0;
       }
     }
-    if (q > 0) return true;
+    if (specificity > bestSpecificity || (specificity === bestSpecificity && q > bestQ)) {
+      bestSpecificity = specificity;
+      bestQ = q;
+    }
   }
-  return false;
+
+  return bestQ;
 }
 
 export async function handleMcpRequest(
@@ -257,7 +273,9 @@ export async function handleMcpRequest(
 
   if (request.method === "GET") {
     const accept = request.headers.get("Accept") ?? "";
-    if (acceptsExactMediaType(accept, "text/event-stream") && !acceptsExactMediaType(accept, "application/json")) {
+    const wantsSse = bestAcceptQuality(accept, "text/event-stream") > 0;
+    const acceptsJson = bestAcceptQuality(accept, "application/json") > 0;
+    if (wantsSse && !acceptsJson) {
       return Response.json(
         { ok: false, error: "SSE stream is not offered on this stateless endpoint; use HTTP POST /mcp." },
         {
