@@ -869,4 +869,40 @@ test("/forge serves light-only Forge Setup UI and /mcp + RFC 9728 serve dual-spe
     env,
   );
   assert.equal(parseErrRes.status, 400);
+
+  // 9. GET /mcp with SSE-only Accept returns 405; POST with 2025-11-25 returns 200; unknown header returns 400
+  const sseRes = await handler.fetch(
+    new Request("https://leaderbeard.example/mcp", {
+      method: "GET",
+      headers: { Accept: "text/event-stream" },
+    }),
+    env,
+  );
+  assert.equal(sseRes.status, 405);
+
+  const claudeInitRes = await handler.fetch(
+    new Request("https://leaderbeard.example/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "MCP-Protocol-Version": "2025-11-25" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 5,
+        method: "initialize",
+        params: { protocolVersion: "2025-11-25", capabilities: {} },
+      }),
+    }),
+    env,
+  );
+  assert.equal(claudeInitRes.status, 200);
+  assert.equal(claudeInitRes.headers.get("MCP-Protocol-Version"), "2025-11-25");
+
+  const unsupportedHeaderRes = await handler.fetch(
+    new Request("https://leaderbeard.example/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "MCP-Protocol-Version": "1999-01-01" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 6, method: "tools/list" }),
+    }),
+    env,
+  );
+  assert.equal(unsupportedHeaderRes.status, 400);
 });

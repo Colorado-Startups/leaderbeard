@@ -235,6 +235,22 @@ export async function handleMcpRequest(
   const endpointUrl = resolveSafeMcpEndpointUrl(request.url, env);
 
   if (request.method === "GET") {
+    const accept = request.headers.get("Accept") ?? "";
+    if (accept.includes("text/event-stream") && !accept.includes("application/json")) {
+      return Response.json(
+        { ok: false, error: "SSE stream is not offered on this stateless endpoint; use HTTP POST /mcp." },
+        {
+          status: 405,
+          headers: {
+            ...SECURITY_HEADERS,
+            ...MCP_CORS_HEADERS,
+            Allow: "GET, POST, OPTIONS",
+            "Cache-Control": "no-store",
+          },
+        },
+      );
+    }
+
     const dataset = await loadPublicDatasetFromD1(env.DB, env, karmaConfig, nowIso, endpointUrl);
     const core = createLeaderbeardCore(dataset);
     const protoMeta = extractRequestProtocolMetadata(null, headerVersion);
