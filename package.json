@@ -17,7 +17,7 @@
     "desktop:test": "node --test \"desktop-linux/test/**/*.ts\""
   },
   "devDependencies": {
-    "@types/node": "^24.0.0",
+    "@types/node": "^26.6.11",
     "typescript": "^5.8.3"
   }
 }
