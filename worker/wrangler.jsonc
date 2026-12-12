@@ -19,7 +19,7 @@
     {
       "binding": "DB",
       "database_name": "leaderbeard-demo-db",
-      // No database_id: Wrangler 4.45.0 or newer links or creates the database for this binding on deploy.
+      // No database_id: Wrangler 4.45.0 or newer (open beta) can link or create the database for this binding on deploy. Check the bound database after the first deploy.
       "migrations_dir": "migrations"
     }
   ],
