@@ -870,15 +870,32 @@ test("/forge serves light-only Forge Setup UI and /mcp + RFC 9728 serve dual-spe
   );
   assert.equal(parseErrRes.status, 400);
 
-  // 9. GET /mcp with SSE-only Accept returns 405; POST with 2025-11-25 returns 200; unknown header returns 400
-  const sseRes = await handler.fetch(
+  // 9. GET /mcp honors media-range Accept negotiation (405 for SSE-only variants, 200 when JSON accepted)
+  for (const sseOnlyAccept of [
+    "text/event-stream",
+    "Text/Event-Stream",
+    "text/event-stream, application/json;q=0",
+    "text/event-stream, application/json-seq",
+  ]) {
+    const sseRes = await handler.fetch(
+      new Request("https://leaderbeard.example/mcp", {
+        method: "GET",
+        headers: { Accept: sseOnlyAccept },
+      }),
+      env,
+    );
+    assert.equal(sseRes.status, 405, `Expected 405 for Accept: ${sseOnlyAccept}`);
+    assert.equal(sseRes.headers.get("Allow"), "GET, POST, OPTIONS");
+  }
+
+  const dualAcceptGetRes = await handler.fetch(
     new Request("https://leaderbeard.example/mcp", {
       method: "GET",
-      headers: { Accept: "text/event-stream" },
+      headers: { Accept: "application/json, text/event-stream" },
     }),
     env,
   );
-  assert.equal(sseRes.status, 405);
+  assert.equal(dualAcceptGetRes.status, 200);
 
   const claudeInitRes = await handler.fetch(
     new Request("https://leaderbeard.example/mcp", {

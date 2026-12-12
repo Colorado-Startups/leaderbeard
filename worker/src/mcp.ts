@@ -218,6 +218,27 @@ export function handleProtectedResourceMetadataRequest(request: Request, env: Wo
   });
 }
 
+function acceptsExactMediaType(acceptHeader: string, targetType: string): boolean {
+  const target = targetType.toLowerCase();
+  for (const rawRange of acceptHeader.split(",")) {
+    const parts = rawRange.split(";").map((part) => part.trim().toLowerCase());
+    const mediaType = parts[0];
+    if (mediaType !== target) continue;
+    let q = 1;
+    for (const param of parts.slice(1)) {
+      const match = /^q\s*=\s*(.+)$/.exec(param);
+      if (match) {
+        const parsed = Number.parseFloat(match[1] ?? "");
+        if (!Number.isFinite(parsed) || parsed <= 0) {
+          q = 0;
+        }
+      }
+    }
+    if (q > 0) return true;
+  }
+  return false;
+}
+
 export async function handleMcpRequest(
   request: Request,
   env: WorkerEnv,
@@ -236,7 +257,7 @@ export async function handleMcpRequest(
 
   if (request.method === "GET") {
     const accept = request.headers.get("Accept") ?? "";
-    if (accept.includes("text/event-stream") && !accept.includes("application/json")) {
+    if (acceptsExactMediaType(accept, "text/event-stream") && !acceptsExactMediaType(accept, "application/json")) {
       return Response.json(
         { ok: false, error: "SSE stream is not offered on this stateless endpoint; use HTTP POST /mcp." },
         {
