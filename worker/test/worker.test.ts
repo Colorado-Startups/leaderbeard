@@ -141,7 +141,9 @@ function createMemoryR2Bucket(): { bucket: R2Bucket; objects: Map<string, string
 function setupTestHarness(options: {
   nowIso?: string;
   turnstileSecret?: string;
+  emailWebhookUrl?: string;
   allowDemoPreview?: boolean;
+  demoAllowTestTokens?: boolean;
   fetchImpl?: (input: string, init?: RequestInit) => Promise<Response>;
 } = {}): {
   sqlite: DatabaseSync;
@@ -167,7 +169,9 @@ function setupTestHarness(options: {
     KEEPER_NAME: "Leaderbeard",
     VISIBILITY_MODE: "top-public",
     TURNSTILE_SECRET_KEY: options.turnstileSecret,
+    EMAIL_WEBHOOK_URL: options.emailWebhookUrl,
     ALLOW_DEMO_TOKEN_PREVIEW: options.allowDemoPreview ? "true" : undefined,
+    DEMO_ALLOW_TEST_TOKENS: options.demoAllowTestTokens ? "1" : undefined,
   };
 
   const handler = createWorkerHandler({
@@ -263,8 +267,30 @@ test("seeded directory is alphabetically sorted, validator-compliant, and hides 
   assert.equal(html.includes("Greedy Goblin"), false);
 });
 
+test("read path enforces top-public caution gating even if aggregate row was stored as public", async () => {
+  const { sqlite, env, handler } = setupTestHarness();
+  sqlite
+    .prepare(
+      `UPDATE entity_aggregates
+       SET visibility_status = 'public', bayesian_score = 2.4, weighted_score = 1.8, tier_id = 'rocky-path', tier_label = 'Rocky Path', tier_tone = 'caution'
+       WHERE target_id = 'front-range-grid'`,
+    )
+    .run();
+
+  const dir = (await handler
+    .fetch(new Request("https://leaderbeard.example/directory.json"), env)
+    .then((r) => r.json())) as DirectoryPayload;
+  const gated = dir.entities.find((e) => e.id === "front-range-grid");
+  assert.ok(gated);
+  assert.equal(gated.visibilityStatus, "gated-caution");
+  assert.equal(gated.karma, null);
+});
+
 test("zero PII or raw USD figures leak across public HTML and JSON endpoints", async () => {
-  const { sqlite, env, handler } = setupTestHarness({ allowDemoPreview: true });
+  const { sqlite, env, handler } = setupTestHarness({
+    allowDemoPreview: true,
+    demoAllowTestTokens: true,
+  });
 
   // Submit a private Proof ($) sheet with a distinctive exact USD figure and private note.
   const proofRes = await handler.fetch(
@@ -287,6 +313,20 @@ test("zero PII or raw USD figures leak across public HTML and JSON endpoints", a
   assert.equal(proofJson["displayRange"], "$1M to $10M");
   assert.equal("amountUsd" in proofJson, false);
   assert.equal("privateNotes" in proofJson, false);
+
+  // Verified Proof row with published_at = NULL must not publish in entity_aggregates.
+  sqlite
+    .prepare(
+      `INSERT INTO proof_submissions (
+        id, target_id, cycle_year, amount_usd, growth_pct, private_notes, submitted_at, published_at, purge_after, verified
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, 1)`,
+    )
+    .run("ps-unpublished-null", "clear-creek-bio", 2026, 2500000, 150, "unpublished-vault-note", "2026-12-10T00:00:00.000Z");
+  await recomputeAggregates(env.DB, buildWorkerKarmaConfig(env), "2026-12-11T12:00:00.000Z");
+  const dirAfterUnpub = (await handler
+    .fetch(new Request("https://leaderbeard.example/directory.json"), env)
+    .then((r) => r.json())) as DirectoryPayload;
+  assert.equal(dirAfterUnpub.entities.find((e) => e.id === "clear-creek-bio")?.proof, null);
 
   // Submit a rating with a distinctive email address.
   const rateRes = await handler.fetch(
@@ -392,7 +432,46 @@ test("zero PII or raw USD figures leak across public HTML and JSON endpoints", a
   assert.equal(boss1.defeated, true, boss1.findings.join("; "));
 });
 
-test("Turnstile verification rejects missing or failed challenges", async () => {
+test("Turnstile fails closed when unconfigured and rejects oversized or failed tokens", async () => {
+  const unconfigured = setupTestHarness();
+  const failClosedRatings = await unconfigured.handler.fetch(
+    new Request("https://leaderbeard.example/api/ratings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        targetId: "alpine-compute",
+        email: "member@example.org",
+        turnstileToken: "demo-turnstile-token",
+        criteria: {
+          product_innovation: 5,
+          customer_traction: 5,
+          founder_grit: 5,
+          colorado_impact: 5,
+          team_culture: 5,
+          market_ambition: 5,
+          momentum: 5,
+        },
+      }),
+    }),
+    unconfigured.env,
+  );
+  assert.equal(failClosedRatings.status, 503);
+
+  const failClosedProof = await unconfigured.handler.fetch(
+    new Request("https://leaderbeard.example/api/proof-intake", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        targetId: "alpine-compute",
+        cycleYear: 2026,
+        amountUsd: 100000,
+        turnstileToken: "demo-turnstile-token",
+      }),
+    }),
+    unconfigured.env,
+  );
+  assert.equal(failClosedProof.status, 503);
+
   const { env, handler } = setupTestHarness({
     turnstileSecret: "test-secret-for-mock-fetch",
     fetchImpl: async () => Response.json({ success: false }),
@@ -420,6 +499,29 @@ test("Turnstile verification rejects missing or failed challenges", async () => 
   );
   assert.equal(missingTokenRes.status, 403);
 
+  const oversizedTokenRes = await handler.fetch(
+    new Request("https://leaderbeard.example/api/ratings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        targetId: "alpine-compute",
+        email: "member@example.org",
+        turnstileToken: "x".repeat(2049),
+        criteria: {
+          product_innovation: 5,
+          customer_traction: 5,
+          founder_grit: 5,
+          colorado_impact: 5,
+          team_culture: 5,
+          market_ambition: 5,
+          momentum: 5,
+        },
+      }),
+    }),
+    env,
+  );
+  assert.equal(oversizedTokenRes.status, 403);
+
   const rejectedChallengeRes = await handler.fetch(
     new Request("https://leaderbeard.example/api/ratings", {
       method: "POST",
@@ -442,6 +544,92 @@ test("Turnstile verification rejects missing or failed challenges", async () => 
     env,
   );
   assert.equal(rejectedChallengeRes.status, 403);
+});
+
+test("email webhook failure deletes issued token and invalid expiry is rejected", async () => {
+  const noMailer = setupTestHarness({
+    turnstileSecret: "test-secret",
+    fetchImpl: async () => Response.json({ success: true }),
+  });
+  const noMailerRes = await noMailer.handler.fetch(
+    new Request("https://leaderbeard.example/api/ratings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        targetId: "alpine-compute",
+        email: "member@example.org",
+        turnstileToken: "valid-challenge-token",
+        criteria: {
+          product_innovation: 5,
+          customer_traction: 5,
+          founder_grit: 5,
+          colorado_impact: 5,
+          team_culture: 5,
+          market_ambition: 5,
+          momentum: 5,
+        },
+      }),
+    }),
+    noMailer.env,
+  );
+  assert.equal(noMailerRes.status, 503);
+
+  const failedWebhook = setupTestHarness({
+    turnstileSecret: "test-secret",
+    emailWebhookUrl: "https://mailer.example/send",
+    fetchImpl: async (input: string) => {
+      if (input.includes("turnstile")) {
+        return Response.json({ success: true });
+      }
+      return new Response("upstream failure", { status: 500 });
+    },
+  });
+  const badMailerRes = await failedWebhook.handler.fetch(
+    new Request("https://leaderbeard.example/api/ratings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        targetId: "alpine-compute",
+        email: "member@example.org",
+        turnstileToken: "valid-challenge-token",
+        criteria: {
+          product_innovation: 5,
+          customer_traction: 5,
+          founder_grit: 5,
+          colorado_impact: 5,
+          team_culture: 5,
+          market_ambition: 5,
+          momentum: 5,
+        },
+      }),
+    }),
+    failedWebhook.env,
+  );
+  assert.equal(badMailerRes.status, 502);
+  const remainingTokens = failedWebhook.sqlite
+    .prepare("SELECT COUNT(*) AS cnt FROM rating_tokens")
+    .get() as { cnt: number };
+  assert.equal(remainingTokens.cnt, 0);
+
+  // Malformed (NaN) expires_at must be rejected rather than accepted.
+  const nanExpiry = setupTestHarness({ demoAllowTestTokens: true });
+  const rawToken = "abcdef0123456789abcdef0123456789";
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(rawToken));
+  const tokenHash = Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+  nanExpiry.sqlite
+    .prepare(
+      `INSERT INTO rating_tokens (id, token_hash, target_id, rater_hash, score, criteria_json, expires_at, used_at, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
+    )
+    .run("tok-nan", tokenHash, "alpine-compute", "rater-nan", 5.0, "{}", "not-a-valid-date", "2026-12-11T00:00:00.000Z");
+
+  const nanConfirmRes = await nanExpiry.handler.fetch(
+    new Request(`https://leaderbeard.example/api/ratings?token=${rawToken}`),
+    nanExpiry.env,
+  );
+  assert.equal(nanConfirmRes.status, 410);
 });
 
 test("scheduled cron purges raw proof_submissions past 90d while preserving public aggregates and R2 snapshots", async () => {
@@ -467,9 +655,16 @@ test("scheduled cron purges raw proof_submissions past 90d while preserving publ
       1,
     );
 
-  // Materialize aggregates before purge so public Proof range is recorded.
+  // Materialize aggregates before purge so public Proof range and percentiles are recorded.
   setNow("2026-05-01T00:00:00.000Z");
   await recomputeAggregates(env.DB, buildWorkerKarmaConfig(env), "2026-05-01T00:00:00.000Z");
+
+  const dirBeforePurge = (await handler
+    .fetch(new Request("https://leaderbeard.example/directory.json"), env)
+    .then((r) => r.json())) as DirectoryPayload;
+  const percentilesBefore = new Map(
+    dirBeforePurge.entities.map((e) => [e.id, { pct: e.proof?.proofPercentile ?? null, quad: e.quadrantId }]),
+  );
 
   // Advance clock past 90d purge deadline (2026-07-05) and run daily purge cron.
   setNow("2026-07-05T03:00:00.000Z");
@@ -490,13 +685,19 @@ test("scheduled cron purges raw proof_submissions past 90d while preserving publ
     .get() as { cnt: number };
   assert.equal(unexpiredCount.cnt, 5);
 
-  // Public aggregate Proof standing for poudre-valley-ai remains intact after raw sheet deletion.
+  // Public aggregate Proof standing and percentiles remain intact after staggered raw sheet deletion.
   const dirAfterPurge = (await handler
     .fetch(new Request("https://leaderbeard.example/directory.json"), env)
     .then((r) => r.json())) as DirectoryPayload;
   const poudre = dirAfterPurge.entities.find((e) => e.id === "poudre-valley-ai");
   assert.ok(poudre?.proof);
   assert.equal(poudre.proof.displayRange, "$200K to $1M");
+  for (const entity of dirAfterPurge.entities) {
+    assert.deepEqual(
+      { pct: entity.proof?.proofPercentile ?? null, quad: entity.quadrantId },
+      percentilesBefore.get(entity.id),
+    );
+  }
 
   // Run weekly Monday cron and verify sanitized R2 snapshots exist.
   await handler.scheduled(

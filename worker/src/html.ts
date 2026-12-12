@@ -53,12 +53,13 @@ function renderQuadrantSvg(entities: readonly PublicEntityRecord[]): string {
   // Karma threshold 3.6 on a 1..5 scale -> (3.6 - 1) / 4 = 0.65 from bottom
   const karmaThresholdY = padTop + plotH * (1 - (3.6 - 1) / 4);
 
-  const points = entities
-    .map((entity, idx) => {
-      const hasProof = entity.proof !== null;
-      const hasKarma = entity.karma !== null;
-      const proofVal = hasProof ? entity.proof!.proofPercentile : 12 + (idx % 4) * 7;
-      const karmaVal = hasKarma ? entity.karma!.bayesianScore : 1.5 + (idx % 3) * 0.45;
+  const plottedEntities = entities.filter((entity) => entity.proof !== null && entity.karma !== null);
+  const unplottedCount = entities.length - plottedEntities.length;
+
+  const points = plottedEntities
+    .map((entity) => {
+      const proofVal = entity.proof!.proofPercentile;
+      const karmaVal = entity.karma!.bayesianScore;
       const cx = padLeft + (proofVal / 100) * plotW;
       const cy = padTop + (1 - (karmaVal - 1) / 4) * plotH;
       const fill =
@@ -96,7 +97,8 @@ function renderQuadrantSvg(entities: readonly PublicEntityRecord[]): string {
       <text x="${padLeft + plotW / 2}" y="${height - 10}" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">3-Year Proof ($) Percentile</text>
       <text x="16" y="${padTop + plotH / 2}" text-anchor="middle" transform="rotate(-90 16 ${padTop + plotH / 2})" font-size="12" font-weight="600" fill="#334155">Bayesian Karma (1.0 to 5.0)</text>
       ${points}
-    </svg>`;
+    </svg>
+    <p class="muted">Plotted ${plottedEntities.length} entities with both verified Proof ($) and public Karma; ${unplottedCount} entities remain unplotted while collecting quorum, single-pillar, or member-gated.</p>`;
 }
 
 function renderLeagueTable(title: string, rows: readonly LeagueRow[]): string {
@@ -177,7 +179,18 @@ export function renderLeaderboardHtml(
   entities: readonly PublicEntityRecord[],
   stats: StatsPayload,
   karmaConfig: KarmaConfig,
+  turnstileSiteKey?: string,
 ): string {
+  const cleanSiteKey = turnstileSiteKey?.trim() ?? "";
+  const turnstileScriptHtml = cleanSiteKey
+    ? '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>'
+    : "";
+  const turnstileFieldHtml = cleanSiteKey
+    ? `<div class="cf-turnstile" data-sitekey="${escapeHtml(cleanSiteKey)}"></div>`
+    : `<label>
+            Turnstile Verification Token (requires Turnstile secret or explicit demo mode)
+            <input type="text" name="turnstileToken" placeholder="Enter Turnstile challenge token" minlength="8" maxlength="2048" required />
+          </label>`;
   const rowsHtml = entities.map(renderDirectoryRow).join("");
   const entityOptionsHtml = entities
     .map((e) => `<option value="${escapeHtml(e.id)}">${escapeHtml(e.name)}</option>`)
@@ -474,7 +487,7 @@ export function renderLeaderboardHtml(
       <div class="card">
         <h2>Rate an Entity (Community Karma)</h2>
         <p class="muted">One-click email verification and Turnstile prevent brigading. Raw rater emails are hashed and never published.</p>
-        <form id="rating-form">
+        <form id="rating-form" method="post" action="/api/ratings">
           <label>
             Organization
             <select name="targetId" required>${entityOptionsHtml}</select>
@@ -484,10 +497,7 @@ export function renderLeaderboardHtml(
             <input type="email" name="email" placeholder="rater@example.org" required />
           </label>
           <div class="criteria-grid">${criteriaInputsHtml}</div>
-          <label>
-            Turnstile Challenge Token
-            <input type="text" name="turnstileToken" value="demo-turnstile-token" minlength="8" required />
-          </label>
+          ${turnstileFieldHtml}
           <button type="submit">Send One-Click Verification Link</button>
           <div id="rating-status" class="form-status"></div>
         </form>
@@ -496,7 +506,7 @@ export function renderLeaderboardHtml(
       <div class="card">
         <h2>Private 3-Year Proof ($) Intake Vault</h2>
         <p class="muted">Submitted USD figures stay in the private D1 vault and purge automatically 90 days after publication.</p>
-        <form id="proof-form">
+        <form id="proof-form" method="post" action="/api/proof-intake">
           <label>
             Organization
             <select name="targetId" required>${entityOptionsHtml}</select>
@@ -507,20 +517,17 @@ export function renderLeaderboardHtml(
           </label>
           <label>
             Verified 3-Year USD Total (Private Vault Only)
-            <input type="number" name="amountUsd" min="0" step="1000" value="500000" required />
+            <input type="number" name="amountUsd" min="0" step="any" value="500000" required />
           </label>
           <label>
             3-Year Growth Percentage (Optional)
-            <input type="number" name="growthPct" step="1" value="85" />
+            <input type="number" name="growthPct" step="any" value="85" />
           </label>
           <label>
             Private Steward Notes (Purged at 90 Days)
             <textarea name="privateNotes" rows="2" maxlength="2000" placeholder="Verification reference for steward review."></textarea>
           </label>
-          <label>
-            Turnstile Challenge Token
-            <input type="text" name="turnstileToken" value="demo-turnstile-token" minlength="8" required />
-          </label>
+          ${turnstileFieldHtml}
           <button type="submit">Submit to Private D1 Vault</button>
           <div id="proof-status" class="form-status"></div>
         </form>
@@ -533,6 +540,7 @@ export function renderLeaderboardHtml(
     </footer>
   </main>
 
+  ${turnstileScriptHtml}
   <script>
     const ratingForm = document.getElementById("rating-form");
     const ratingStatus = document.getElementById("rating-status");
@@ -546,18 +554,22 @@ export function renderLeaderboardHtml(
             criteria[k.slice("criterion_".length)] = Number(v);
           }
         }
+        const token = fd.get("cf-turnstile-response") || fd.get("turnstileToken");
         const res = await fetch("/api/ratings", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             targetId: fd.get("targetId"),
             email: fd.get("email"),
-            turnstileToken: fd.get("turnstileToken"),
+            turnstileToken: token,
             criteria
           })
         });
         const data = await res.json();
         ratingStatus.textContent = data.ok ? data.message : (data.error || "Rating submission failed.");
+        if (window.turnstile && typeof window.turnstile.reset === "function") {
+          window.turnstile.reset();
+        }
       });
     }
 
@@ -568,6 +580,7 @@ export function renderLeaderboardHtml(
         event.preventDefault();
         const fd = new FormData(proofForm);
         const rawGrowth = String(fd.get("growthPct") || "").trim();
+        const token = fd.get("cf-turnstile-response") || fd.get("turnstileToken");
         const res = await fetch("/api/proof-intake", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -577,13 +590,16 @@ export function renderLeaderboardHtml(
             amountUsd: Number(fd.get("amountUsd")),
             growthPct: rawGrowth === "" ? null : Number(rawGrowth),
             privateNotes: fd.get("privateNotes"),
-            turnstileToken: fd.get("turnstileToken")
+            turnstileToken: token
           })
         });
         const data = await res.json();
         proofStatus.textContent = data.ok
           ? "Stored in private D1 vault (" + data.displayRange + ", 90-day auto-purge)."
           : (data.error || "Proof intake failed.");
+        if (window.turnstile && typeof window.turnstile.reset === "function") {
+          window.turnstile.reset();
+        }
       });
     }
   </script>

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Community Karma intake with Cloudflare Turnstile check and one-click email token verification.
+// Community Karma intake with fail-closed Cloudflare Turnstile check and one-click email token verification.
 
 import { weightedCriterionScore } from "../../src/scoring.ts";
 import type { KarmaConfig } from "../../src/types.ts";
@@ -9,6 +9,8 @@ export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
 
 const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 const TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
+const MAX_TURNSTILE_TOKEN_LENGTH = 2048;
+const EXTERNAL_FETCH_TIMEOUT_MS = 10_000;
 
 export async function sha256Hex(value: string): Promise<string> {
   const bytes = new TextEncoder().encode(value);
@@ -16,6 +18,28 @@ export async function sha256Hex(value: string): Promise<string> {
   return Array.from(new Uint8Array(digest))
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
+}
+
+export async function constantTimeStringEqual(a: string, b: string): Promise<boolean> {
+  const encoder = new TextEncoder();
+  const [digestA, digestB] = await Promise.all([
+    crypto.subtle.digest("SHA-256", encoder.encode(a)),
+    crypto.subtle.digest("SHA-256", encoder.encode(b)),
+  ]);
+  const subtle = crypto.subtle as SubtleCrypto & {
+    timingSafeEqual?: (a: ArrayBuffer, b: ArrayBuffer) => boolean;
+  };
+  if (typeof subtle.timingSafeEqual === "function") {
+    return subtle.timingSafeEqual(digestA, digestB);
+  }
+  const bytesA = new Uint8Array(digestA);
+  const bytesB = new Uint8Array(digestB);
+  if (bytesA.length !== bytesB.length) return false;
+  let diff = 0;
+  for (let i = 0; i < bytesA.length; i += 1) {
+    diff |= (bytesA[i] ?? 0) ^ (bytesB[i] ?? 0);
+  }
+  return diff === 0;
 }
 
 export function generateOpaqueToken(): string {
@@ -28,27 +52,35 @@ export function generateOpaqueToken(): string {
 
 export interface TurnstileResult {
   readonly ok: boolean;
+  readonly status?: 403 | 503;
   readonly reason?: string;
 }
 
 export async function verifyTurnstileToken(
   token: unknown,
-  secretKey: string | undefined,
+  env: Pick<WorkerEnv, "TURNSTILE_SECRET_KEY" | "DEMO_ALLOW_TEST_TOKENS">,
   remoteIp: string | null,
   fetchImpl: FetchLike = fetch,
 ): Promise<TurnstileResult> {
-  if (typeof token !== "string" || token.trim().length < 8) {
-    return { ok: false, reason: "Missing or malformed Turnstile verification token." };
+  if (typeof token !== "string") {
+    return { ok: false, status: 403, reason: "Missing or malformed Turnstile verification token." };
   }
-  const cleanSecret = secretKey?.trim() ?? "";
+  const trimmedToken = token.trim();
+  if (trimmedToken.length < 8 || trimmedToken.length > MAX_TURNSTILE_TOKEN_LENGTH) {
+    return { ok: false, status: 403, reason: "Missing or malformed Turnstile verification token." };
+  }
+
+  const cleanSecret = env.TURNSTILE_SECRET_KEY?.trim() ?? "";
   if (cleanSecret.length === 0) {
-    // Demo mode without a configured Turnstile secret still requires a non-empty challenge token.
-    return { ok: true };
+    if (env.DEMO_ALLOW_TEST_TOKENS === "1") {
+      return { ok: true };
+    }
+    return { ok: false, status: 503, reason: "Turnstile verification is not configured." };
   }
 
   const form = new URLSearchParams();
   form.set("secret", cleanSecret);
-  form.set("response", token.trim());
+  form.set("response", trimmedToken);
   if (remoteIp) {
     form.set("remoteip", remoteIp);
   }
@@ -58,9 +90,14 @@ export async function verifyTurnstileToken(
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: form.toString(),
+      signal: AbortSignal.timeout(EXTERNAL_FETCH_TIMEOUT_MS),
     });
     if (!res.ok) {
-      return { ok: false, reason: `Turnstile verification failed with HTTP ${res.status}.` };
+      return {
+        ok: false,
+        status: 503,
+        reason: `Turnstile verification failed with HTTP ${res.status}.`,
+      };
     }
     const payload: unknown = await res.json();
     if (
@@ -71,9 +108,9 @@ export async function verifyTurnstileToken(
     ) {
       return { ok: true };
     }
-    return { ok: false, reason: "Turnstile challenge was rejected." };
+    return { ok: false, status: 403, reason: "Turnstile challenge was rejected." };
   } catch {
-    return { ok: false, reason: "Turnstile verification service could not be reached." };
+    return { ok: false, status: 503, reason: "Turnstile verification service could not be reached." };
   }
 }
 
@@ -106,6 +143,7 @@ function normalizeCriteriaInput(
 
 interface PendingTokenRow {
   readonly id: string;
+  readonly token_hash: string;
   readonly target_id: string;
   readonly rater_hash: string;
   readonly score: number;
@@ -121,48 +159,53 @@ async function confirmOneClickToken(
   nowIso: string,
 ): Promise<Response> {
   const cleanToken = rawToken.trim();
-  if (cleanToken.length < 16) {
+  if (cleanToken.length < 16 || cleanToken.length > 512) {
     return Response.json({ ok: false, error: "Invalid verification token." }, { status: 400 });
   }
 
   const tokenHash = await sha256Hex(cleanToken);
   const row = await env.DB
     .prepare(
-      "SELECT id, target_id, rater_hash, score, criteria_json, expires_at, used_at FROM rating_tokens WHERE token_hash = ?",
+      "SELECT id, token_hash, target_id, rater_hash, score, criteria_json, expires_at, used_at FROM rating_tokens WHERE token_hash = ?",
     )
     .bind(tokenHash)
     .first<PendingTokenRow>();
 
-  if (!row) {
+  if (!row || !(await constantTimeStringEqual(row.token_hash, tokenHash))) {
     return Response.json({ ok: false, error: "Verification token was not found." }, { status: 404 });
   }
   if (row.used_at !== null) {
     return Response.json({ ok: false, error: "Verification token has already been used." }, { status: 409 });
   }
-  if (Date.parse(row.expires_at) <= Date.parse(nowIso)) {
+
+  const expiresMs = Date.parse(row.expires_at);
+  const nowMs = Date.parse(nowIso);
+  if (!Number.isFinite(expiresMs) || !Number.isFinite(nowMs) || expiresMs <= nowMs) {
     return Response.json({ ok: false, error: "Verification token has expired." }, { status: 410 });
   }
 
-  const markUsed = await env.DB
-    .prepare("UPDATE rating_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL")
-    .bind(nowIso, row.id)
-    .run();
-  if ((markUsed.meta?.changes ?? 0) === 0) {
+  const ratingId = crypto.randomUUID();
+  const batchResults = await env.DB.batch([
+    env.DB
+      .prepare(
+        `INSERT INTO verified_ratings (id, target_id, rater_hash, score, criteria_json, verified_at, created_at)
+         SELECT ?, target_id, rater_hash, score, criteria_json, ?, ?
+         FROM rating_tokens
+         WHERE id = ? AND used_at IS NULL
+         ON CONFLICT(target_id, rater_hash) DO UPDATE SET
+           score = excluded.score,
+           criteria_json = excluded.criteria_json,
+           verified_at = excluded.verified_at`,
+      )
+      .bind(ratingId, nowIso, nowIso, row.id),
+    env.DB
+      .prepare("UPDATE rating_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL")
+      .bind(nowIso, row.id),
+  ]);
+
+  if ((batchResults[1]?.meta?.changes ?? 0) === 0) {
     return Response.json({ ok: false, error: "Verification token has already been used." }, { status: 409 });
   }
-
-  const ratingId = crypto.randomUUID();
-  await env.DB
-    .prepare(
-      `INSERT INTO verified_ratings (id, target_id, rater_hash, score, criteria_json, verified_at, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(target_id, rater_hash) DO UPDATE SET
-         score = excluded.score,
-         criteria_json = excluded.criteria_json,
-         verified_at = excluded.verified_at`,
-    )
-    .bind(ratingId, row.target_id, row.rater_hash, row.score, row.criteria_json, nowIso, nowIso)
-    .run();
 
   await recomputeAggregates(env.DB, karmaConfig, nowIso);
 
@@ -233,12 +276,24 @@ export async function handleRatingsRequest(
 
   const turnstile = await verifyTurnstileToken(
     record["turnstileToken"],
-    env.TURNSTILE_SECRET_KEY,
+    env,
     request.headers.get("CF-Connecting-IP"),
     fetchImpl,
   );
   if (!turnstile.ok) {
-    return Response.json({ ok: false, error: turnstile.reason ?? "Turnstile check failed." }, { status: 403 });
+    return Response.json(
+      { ok: false, error: turnstile.reason ?? "Turnstile check failed." },
+      { status: turnstile.status ?? 403 },
+    );
+  }
+
+  const mailerUrl = env.EMAIL_WEBHOOK_URL?.trim() ?? "";
+  const demoAllowed = env.DEMO_ALLOW_TEST_TOKENS === "1";
+  if (mailerUrl.length === 0 && !demoAllowed) {
+    return Response.json(
+      { ok: false, error: "Email verification delivery is not configured." },
+      { status: 503 },
+    );
   }
 
   const exists = await entityExists(env.DB, targetId);
@@ -265,17 +320,33 @@ export async function handleRatingsRequest(
   const siteBase = (env.SITE_URL ?? url.origin).replace(/\/+$/, "");
   const verifyPath = `/api/ratings?token=${encodeURIComponent(rawToken)}`;
 
-  if (env.EMAIL_WEBHOOK_URL) {
-    await fetchImpl(env.EMAIL_WEBHOOK_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        to: normalizedEmail,
-        subject: "Confirm your Leaderbeard rating",
-        verifyUrl: `${siteBase}${verifyPath}`,
-        targetId,
-      }),
-    });
+  if (mailerUrl.length > 0) {
+    try {
+      const emailRes = await fetchImpl(mailerUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          to: normalizedEmail,
+          subject: "Confirm your Leaderbeard rating",
+          verifyUrl: `${siteBase}${verifyPath}`,
+          targetId,
+        }),
+        signal: AbortSignal.timeout(EXTERNAL_FETCH_TIMEOUT_MS),
+      });
+      if (!emailRes.ok) {
+        await env.DB.prepare("DELETE FROM rating_tokens WHERE id = ?").bind(tokenId).run();
+        return Response.json(
+          { ok: false, error: `Verification email delivery failed with HTTP ${emailRes.status}.` },
+          { status: 502 },
+        );
+      }
+    } catch {
+      await env.DB.prepare("DELETE FROM rating_tokens WHERE id = ?").bind(tokenId).run();
+      return Response.json(
+        { ok: false, error: "Verification email delivery service could not be reached." },
+        { status: 503 },
+      );
+    }
   }
 
   const responsePayload: Record<string, unknown> = {
@@ -283,10 +354,13 @@ export async function handleRatingsRequest(
     status: "pending_verification",
     targetId,
     expiresAt,
-    message: "One-click email verification link dispatched; rating counts once confirmed.",
+    message:
+      mailerUrl.length > 0
+        ? "One-click email verification link dispatched; rating counts once confirmed."
+        : "Demo mode: verification token issued without external email dispatch.",
   };
 
-  if (env.ALLOW_DEMO_TOKEN_PREVIEW === "true") {
+  if (demoAllowed && (env.ALLOW_DEMO_TOKEN_PREVIEW === "true" || mailerUrl.length === 0)) {
     responsePayload["previewVerifyPath"] = verifyPath;
     responsePayload["previewToken"] = rawToken;
   }

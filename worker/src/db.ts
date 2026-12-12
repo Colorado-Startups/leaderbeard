@@ -7,6 +7,7 @@ import {
   classifyQuadrant,
   computeSynergyMultiplier,
 } from "../../src/scoring.ts";
+import { isTierPublic, tierForScore } from "../../src/tiers.ts";
 import type {
   DecayedRatingEntry,
   KarmaConfig,
@@ -95,6 +96,7 @@ export interface WorkerEnv {
   readonly TURNSTILE_SECRET_KEY?: string;
   readonly EMAIL_WEBHOOK_URL?: string;
   readonly ALLOW_DEMO_TOKEN_PREVIEW?: string;
+  readonly DEMO_ALLOW_TEST_TOKENS?: string;
 }
 
 export type VisibilityStatus = "public" | "collecting" | "gated-caution";
@@ -315,7 +317,7 @@ export async function recomputeAggregates(
 
   const proofRes = await db
     .prepare(
-      "SELECT id, target_id, cycle_year, amount_usd, growth_pct, private_notes, submitted_at, published_at, purge_after, verified FROM proof_submissions WHERE verified = 1 ORDER BY cycle_year DESC, submitted_at DESC",
+      "SELECT id, target_id, cycle_year, amount_usd, growth_pct, private_notes, submitted_at, published_at, purge_after, verified FROM proof_submissions WHERE verified = 1 AND published_at IS NOT NULL ORDER BY cycle_year DESC, submitted_at DESC",
     )
     .all<ProofDbRow>();
 
@@ -336,15 +338,23 @@ export async function recomputeAggregates(
     });
   }
 
-  const proofStandings = buildPublicProofStandings([...latestProofByTarget.values()]);
-  const proofByTarget = new Map(proofStandings.map((p) => [p.targetId, p]));
-
   const existingProofRes = await db
     .prepare(
       "SELECT target_id, proof_cycle_year, proof_display_range, proof_growth_pct, proof_percentile, proof_verified FROM entity_aggregates",
     )
     .all<ExistingAggregateProofRow>();
   const existingProofByTarget = new Map(existingProofRes.results.map((r) => [r.target_id, r]));
+
+  // Only re-rank Proof percentiles when a newly published submission is not yet materialized;
+  // staggered 90-day raw purges must never alter already-published standings.
+  const hasUnmaterializedProof = [...latestProofByTarget.entries()].some(([targetId, sub]) => {
+    const existing = existingProofByTarget.get(targetId);
+    return existing?.proof_verified !== 1 || existing.proof_cycle_year !== sub.cycleYear;
+  });
+  const proofStandings = hasUnmaterializedProof
+    ? buildPublicProofStandings([...latestProofByTarget.values()])
+    : [];
+  const proofByTarget = new Map(proofStandings.map((p) => [p.targetId, p]));
 
   const statements: D1PreparedStatement[] = [];
   for (const targetId of entityIds) {
@@ -472,15 +482,35 @@ export async function getPublicDirectory(
 
   return res.results.map((row) => {
     const ratingsCount = row.ratings_count ?? 0;
-    const visibilityStatus: VisibilityStatus = row.visibility_status ?? "collecting";
+    const storedStatus: VisibilityStatus = row.visibility_status ?? "collecting";
+    const scoreTier =
+      row.bayesian_score !== null && Number.isFinite(row.bayesian_score) && row.bayesian_score >= 1 && row.bayesian_score <= 5
+        ? tierForScore(row.bayesian_score)
+        : null;
+    const isCautionRow =
+      row.tier_id === "rocky-path" ||
+      row.tier_id === "greedy-goblin" ||
+      (scoreTier !== null && (scoreTier.id === "rocky-path" || scoreTier.id === "greedy-goblin"));
+    const passesVisibility =
+      scoreTier !== null &&
+      isTierPublic(scoreTier, ratingsCount, minPublic, karmaConfig.visibilityMode) &&
+      !(karmaConfig.visibilityMode === "top-public" && isCautionRow);
+
     const isPublic =
-      visibilityStatus === "public" &&
+      storedStatus === "public" &&
       ratingsCount >= minPublic &&
       row.bayesian_score !== null &&
       row.weighted_score !== null &&
       row.tier_id !== null &&
       row.tier_label !== null &&
-      row.tier_tone !== null;
+      row.tier_tone !== null &&
+      passesVisibility;
+
+    const effectiveVisibilityStatus: VisibilityStatus = isPublic
+      ? "public"
+      : storedStatus === "gated-caution" || (karmaConfig.visibilityMode === "top-public" && ratingsCount >= minPublic && isCautionRow)
+        ? "gated-caution"
+        : "collecting";
 
     const karma: PublicKarmaView | null = isPublic
       ? {
@@ -525,7 +555,7 @@ export async function getPublicDirectory(
       quorumTarget: minPublic,
       quorumProgress: `${capped}/${minPublic}`,
       quorumMet: ratingsCount >= minPublic,
-      visibilityStatus: isPublic ? "public" : visibilityStatus === "gated-caution" ? "gated-caution" : "collecting",
+      visibilityStatus: effectiveVisibilityStatus,
       karma,
       proof,
       quadrantId,

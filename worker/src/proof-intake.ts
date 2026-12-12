@@ -73,12 +73,15 @@ export async function handleProofIntake(
 
   const turnstile = await verifyTurnstileToken(
     record["turnstileToken"],
-    env.TURNSTILE_SECRET_KEY,
+    env,
     request.headers.get("CF-Connecting-IP"),
     fetchImpl,
   );
   if (!turnstile.ok) {
-    return Response.json({ ok: false, error: turnstile.reason ?? "Turnstile check failed." }, { status: 403 });
+    return Response.json(
+      { ok: false, error: turnstile.reason ?? "Turnstile check failed." },
+      { status: turnstile.status ?? 403 },
+    );
   }
 
   const exists = await entityExists(env.DB, targetId);
