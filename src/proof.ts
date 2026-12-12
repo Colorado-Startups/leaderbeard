@@ -30,21 +30,27 @@ export function buildPublicProofStandings(submissions: readonly RawProofSubmissi
   const verified = submissions.filter((s) => s.verified);
   if (verified.length === 0) return [];
 
+  const useGrowth = verified.every((s) => typeof s.growthPct === "number" && Number.isFinite(s.growthPct));
+  const metricOf = (s: RawProofSubmission): number => (useGrowth ? (s.growthPct as number) : s.amountUsd);
+
   const sorted = [...verified].sort((a, b) => {
-    const aRank = a.growthPct ?? a.amountUsd;
-    const bRank = b.growthPct ?? b.amountUsd;
-    return bRank - aRank || a.targetId.localeCompare(b.targetId, "en");
+    return metricOf(b) - metricOf(a) || a.targetId.localeCompare(b.targetId, "en");
   });
 
   const total = sorted.length;
-  return sorted.map((item, idx) => ({
-    targetId: item.targetId,
-    cycleYear: item.cycleYear,
-    displayRange: formatProofRangeUsd(item.amountUsd),
-    growthPct: item.growthPct,
-    proofPercentile: total === 1 ? 100 : Math.round(((total - 1 - idx) / (total - 1)) * 100),
-    verified: true,
-  }));
+  return sorted.map((item) => {
+    const metric = metricOf(item);
+    const firstTieIdx = sorted.findIndex((other) => metricOf(other) === metric);
+    const percentile = total === 1 ? 100 : Math.round(((total - 1 - firstTieIdx) / (total - 1)) * 100);
+    return {
+      targetId: item.targetId,
+      cycleYear: item.cycleYear,
+      displayRange: formatProofRangeUsd(item.amountUsd),
+      growthPct: item.growthPct,
+      proofPercentile: percentile,
+      verified: true,
+    };
+  });
 }
 
 /** Computes the 90-day purge timestamp after publication. */
@@ -58,19 +64,21 @@ export function computePurgeTimestamp(publishedAtIso: string, purgeDays = 90): s
 export function selectExpiredProofIds(
   submissions: readonly RawProofSubmission[],
   nowIso: string = new Date().toISOString(),
+  defaultPurgeDays = 90,
 ): string[] {
   const nowMs = Date.parse(nowIso);
   if (!Number.isFinite(nowMs)) throw new Error("nowIso must be valid ISO timestamp");
   return submissions
     .filter((s) => {
-      if (!s.purgeAfter) return false;
-      const purgeMs = Date.parse(s.purgeAfter);
+      const effectivePurge = s.purgeAfter ?? (s.publishedAt ? computePurgeTimestamp(s.publishedAt, defaultPurgeDays) : null);
+      if (!effectivePurge) return false;
+      const purgeMs = Date.parse(effectivePurge);
       return Number.isFinite(purgeMs) && purgeMs <= nowMs;
     })
     .map((s) => s.id);
 }
 
-/** Boss 1 ("Phantom Ledger"): proves public outputs contain zero private notes, emails, or unpurged raw submissions. */
+/** Boss 1 ("Phantom Ledger"): proves public outputs contain zero private notes, emails, unverified rows, or unpurged raw submissions. */
 export function runBossPhantomLedger(
   publicStandings: readonly PublicProofStanding[],
   submissions: readonly RawProofSubmission[],
@@ -81,9 +89,18 @@ export function runBossPhantomLedger(
   if (expired.length > 0) {
     findings.push(`Found ${expired.length} expired raw Proof submissions past 90-day purge deadline.`);
   }
+  const secretNotes = submissions.map((s) => s.privateNotes.trim()).filter((n) => n.length > 0);
   for (const row of publicStandings) {
+    if (!row.verified) {
+      findings.push(`Unverified Proof standing exposed for ${row.targetId}.`);
+    }
     const serialized = JSON.stringify(row);
-    if (serialized.includes("@") || serialized.includes("privateNotes") || serialized.includes("amountUsd")) {
+    if (
+      serialized.includes("@") ||
+      serialized.includes("privateNotes") ||
+      serialized.includes("amountUsd") ||
+      secretNotes.some((note) => serialized.includes(note))
+    ) {
       findings.push(`Public standing for ${row.targetId} leaked restricted field.`);
     }
   }

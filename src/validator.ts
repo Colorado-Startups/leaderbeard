@@ -18,8 +18,12 @@ const BANNED_AGGREGATOR_HOSTS = [
   "wikipedia.org",
 ];
 
+function normalizeHost(host: string): string {
+  return host.toLowerCase().replace(/\.+$/, "");
+}
+
 function isBannedHost(host: string): boolean {
-  const lower = host.toLowerCase();
+  const lower = normalizeHost(host);
   return BANNED_AGGREGATOR_HOSTS.some((banned) => lower === banned || lower.endsWith(`.${banned}`));
 }
 
@@ -52,6 +56,11 @@ export function validateConfig(config: LeaderboardConfig): void {
   if (config.karma.criteria.length < 5 || config.karma.criteria.length > 7) {
     throw new Error("karma.criteria must contain 5 to 7 entries");
   }
+  for (const criterion of config.karma.criteria) {
+    if (!Number.isFinite(criterion.weight) || criterion.weight <= 0 || criterion.weight > 1) {
+      throw new Error(`karma.criteria weight must be finite in (0, 1]: ${criterion.id}`);
+    }
+  }
   const weightSum = config.karma.criteria.reduce((sum, c) => sum + c.weight, 0);
   if (Math.abs(weightSum - 1.0) > 1e-6) {
     throw new Error(`karma.criteria weights must sum to 1.00 (got ${weightSum.toFixed(4)})`);
@@ -72,7 +81,7 @@ export function validateDirectoryEntities(entities: readonly DirectoryEntity[]):
     seenIds.add(entity.id);
 
     const url = validateHttpsUrl(entity.website, `${entity.id}.website`);
-    const normalizedHost = url.hostname.toLowerCase().replace(/^www\./, "");
+    const normalizedHost = normalizeHost(url.hostname).replace(/^www\./, "");
     if (seenHosts.has(normalizedHost)) {
       throw new Error(`duplicate website host across directory: ${normalizedHost}`);
     }
@@ -168,11 +177,24 @@ export function runValidatorSelfTest(): void {
   assert.throws(
     () =>
       validateDirectoryEntities([
+        {
+          ...validEntity,
+          id: "bad-trailing-dot",
+          website: "https://bad2.example",
+          sources: ["https://crunchbase.com./organization/bad"],
+        },
+      ]),
+    /banned third-party aggregator/,
+  );
+
+  assert.throws(
+    () =>
+      validateDirectoryEntities([
         validEntity,
         {
           ...validEntity,
           id: "dup-host",
-          website: "https://www.frontrangelabs.example",
+          website: "https://www.frontrangelabs.example.",
         },
       ]),
     /duplicate website host/,

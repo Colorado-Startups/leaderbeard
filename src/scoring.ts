@@ -143,7 +143,11 @@ export function aggregateCommunityKarma(
     const criteriaAverages: Record<string, number> = {};
     for (const criterion of config.criteria) {
       const cEntries = targetRows
-        .filter((r) => typeof r.criteria[criterion.id] === "number")
+        .filter((r) => {
+          if (!Object.hasOwn(r.criteria, criterion.id)) return false;
+          const val = r.criteria[criterion.id];
+          return typeof val === "number" && Number.isFinite(val) && val >= RATING_MIN && val <= RATING_MAX;
+        })
         .map((r) => ({ score: r.criteria[criterion.id]!, monthsAgo: r.monthsAgo }));
       const cAvg = decayedWeightedMean(cEntries, halfLifeMonths);
       if (cAvg !== null) criteriaAverages[criterion.id] = roundRating(cAvg);

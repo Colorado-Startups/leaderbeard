@@ -144,8 +144,29 @@ test("3-year Proof projections, 90-day purge, and Boss 1 Phantom Ledger", () => 
   assert.equal(selectExpiredProofIds(submissions, "2026-06-01T00:00:00.000Z").length, 0);
   assert.equal(selectExpiredProofIds(submissions, "2026-08-01T00:00:00.000Z").length, 1);
 
+  // Fallback purgeAfter derived from publishedAt + 90d & tie percentile equality
+  const noPurgeField: RawProofSubmission[] = [
+    { ...submissions[0]!, id: "t1", targetId: "alpha", amountUsd: 500_000, growthPct: null, purgeAfter: null },
+    { ...submissions[0]!, id: "t2", targetId: "beta", amountUsd: 500_000, growthPct: 120, purgeAfter: null },
+  ];
+  const tied = buildPublicProofStandings(noPurgeField);
+  assert.equal(tied[0]?.proofPercentile, tied[1]?.proofPercentile);
+  assert.equal(selectExpiredProofIds(noPurgeField, "2026-08-01T00:00:00.000Z").length, 2);
+
   assert.equal(runBossPhantomLedger(standings, submissions, "2026-06-01T00:00:00.000Z").defeated, true);
   assert.equal(runBossPhantomLedger(standings, submissions, "2026-08-01T00:00:00.000Z").defeated, false);
+  assert.equal(
+    runBossPhantomLedger([{ ...standings[0]!, verified: false }], submissions, "2026-06-01T00:00:00.000Z").defeated,
+    false,
+  );
+  assert.equal(
+    runBossPhantomLedger(
+      [{ ...standings[0]!, displayRange: "founder-private-note" }],
+      submissions,
+      "2026-06-01T00:00:00.000Z",
+    ).defeated,
+    false,
+  );
 });
 
 test("2D quadrant, Balatro integrity multiplier, and validator self-test", () => {
