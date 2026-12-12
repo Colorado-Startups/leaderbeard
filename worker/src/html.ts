@@ -211,6 +211,8 @@ export function renderLeaderboardHtml(
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="light only" />
+  <meta name="description" content="Verified community directory, 3-year Proof ($) rankings, and Bayesian Community Karma standings by Leaderbeard." />
+  <link rel="icon" href="/favicon.ico" type="image/svg+xml" />
   <title>${escapeHtml(stats.communityName)} | Leaderbeard</title>
   <style>
     :root {

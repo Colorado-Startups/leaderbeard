@@ -159,7 +159,7 @@ function renderProgressBlock(state: ForgeState): string {
       <span>${label}</span>
       <span>${state.anvil.sealed ? `Sealed (${escapeHtml(state.anvil.sealCode ?? "VERIFIED")})` : "Reversible Local Draft"}</span>
     </div>
-    <div class="progress-track" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100">
+    <div class="progress-track" role="progressbar" aria-label="Forge setup progress" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100">
       <div class="progress-fill" style="width: ${pct}%"></div>
     </div>`;
 }
@@ -756,6 +756,8 @@ export function renderForgeDocument(
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="light only" />
+  <meta name="description" content="Forge of Standings interactive 5-quest leaderboard setup and dual-pillar simulator by Leaderbeard." />
+  <link rel="icon" href="/favicon.ico" type="image/svg+xml" />
   <title>Forge of Standings | Leaderbeard by Colorado Startups</title>
   <style>${cssText}</style>
 </head>
