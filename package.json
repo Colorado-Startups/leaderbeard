@@ -1,0 +1,21 @@
+{
+  "name": "leaderbeard",
+  "version": "1.0.0",
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "Open-source dual-pillar (Proof $ + Community Karma) leaderboard engine, Forge of Standings setup game, 13-surface MCP, and Linux desktop app.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "echo \"Node 24+ runs TypeScript directly\"",
+    "typecheck": "tsc --noEmit",
+    "check:self-test": "node tools/checks.ts --self-test",
+    "check": "node tools/checks.ts",
+    "test": "node --test \"test/**/*.test.ts\""
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.8.3"
+  }
+}

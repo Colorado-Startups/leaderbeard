@@ -1,0 +1,53 @@
+# Leaderbeard
+
+[![Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-005DE0.svg)](LICENSE)
+[![Stack](https://img.shields.io/badge/Stack-GitHub%20%2B%20Cloudflare%20%2B%20MCP-001970.svg)](blueprints/leaderbeard.yaml)
+
+Leaderbeard is an AI agent and open-source leaderboard engine run by Colorado Startups. Communities launch a verified A-to-Z Directory, an annual 3-year Proof (`$`) ranking, and an always-on Community Karma rating board on GitHub, `$0` Cloudflare Edge, and 13+ AI Desktops in under `10` minutes.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  OSS["1. Leaderbeard Engine (100% TypeScript)"] --> GH["2. GitHub Repo + YAML Directory + CI"]
+  OSS --> CF["3. $0 Cloudflare Worker + D1 + R2 + Turnstile"]
+  CF --> MCP["4. Dual-Spec /mcp (2026-07-28 + 2025-06-18)"]
+  MCP --> AI["5. 13+ AI Desktops + Linux Desktop App ($0)"]
+```
+
+## Dual-Pillar Scoring System
+
+| Layer | Cadence | Rule |
+| --- | --- | --- |
+| Verified Directory | Always on | Alphabetical A-to-Z records backed by first-party HTTPS sources with zero private financials in git |
+| Proof Pillar (`$`) | Annual (`March` intake, `April` reveal) | Rolling 3-year verified dollar or growth metric; raw verification files purge `90` days post-publish |
+| Community Karma (`1` to `5`) | Always on | `5` to `7` weighted criteria (`sum = 1.00`), Bayesian `m = 10` (`C = 3.0`), `24`-month half-life decay, `top-public` at `N >= 5` |
+| 2D Quadrant | Always on | Plots verified Proof (`$`) against Community Karma (`Community Champions`, `Beloved Emerging`, `High Proof`, `Directory Only`) |
+
+## Customer Blueprints Built on Leaderbeard
+
+| Customer Instance | Proof (`$`) Metric | Karma Criteria |
+| --- | --- | --- |
+| [Startup Leaderboard](https://github.com/Colorado-Startups/startup-leaderboard) (`Ascendus`) | 3-year Revenue Growth (`%` and range) + Funding Growth | `7` startup criteria (`Innovation`, `Traction`, `Grit`, `Colorado Impact`, `Culture`, `Ambition`, `Momentum`) |
+| [Investor Leaderboard](https://github.com/Colorado-Startups/investor-leaderboard) (`Venturus`) | 3-year Colorado-HQ Capital Deployed (`$`) | `7` investor criteria (`Friendliness`, `Speed`, `Support`, `Colorado Commitment`, `Insight`, `Network`, `Trust`) |
+| [Sponsor Leaderboard](https://github.com/Colorado-Startups/sponsor-leaderboard) (`Sponsorus`) | 3-year Community Sponsor Dollars (`$`) | `7` impact criteria (`Founder Value`, `Program Backing`, `Low-Pitch Respect`, `Grassroots`, `Mentors`, `Reach`, `Reliability`) |
+
+## Quickstart
+
+Requirements: Node.js `>= 24`.
+
+```bash
+npm ci
+node tools/checks.ts --self-test
+node tools/checks.ts
+npx tsc --noEmit
+```
+
+## Project Board & Visual Wiki
+
+- [Public Project Board #38](https://github.com/orgs/Colorado-Startups/projects/38)
+- [Visual Wiki](docs/wiki/Home.md)
+
+## Contributing & AI Disclosure
+
+Contributions require DCO sign-off (`git commit -s`). AI coding agents assisted in authoring this repository, and Leaderbeard is explicitly labeled as an AI agent run by Colorado Startups wherever it appears.

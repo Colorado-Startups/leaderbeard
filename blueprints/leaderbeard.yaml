@@ -1,0 +1,169 @@
+# Declarative blueprint for Colorado-Startups/leaderbeard
+# License: Apache-2.0
+# Strict 3-ecosystem stack: GitHub + Cloudflare Free Edge + AI Desktop MCP
+
+project:
+  name: leaderbeard
+  version: "1.0.0"
+  architecture: cloudflare_native
+  ecosystems:
+    - github
+    - cloudflare_free_edge
+    - ai_desktop_mcp
+  ai_disclosure: "Leaderbeard is an AI agent and open-source leaderboard engine run by Colorado Startups."
+
+scoring_defaults:
+  directory:
+    order: alphabetical
+    first_party_https_only: true
+    private_figures_in_git: false
+  proof_pillar:
+    rolling_years: 3
+    intake_month: March
+    reveal_month: April
+    raw_purge_days_after_publish: 90
+    privacy_display: range_only_or_verified_aggregate
+  karma_pillar:
+    scale_min: 1
+    scale_max: 5
+    prior_mean: 3.0
+    bayesian_shrinkage_m: 10
+    recency_decay_half_life_months: 24
+    minimum_public_ratings: 5
+    visibility_default: top-public
+    verification:
+      - Cloudflare Turnstile
+      - One-click email verification
+    tiers:
+      - id: peak-backer
+        label: Peak Backer
+        min: 4.3
+        max: 5.0
+        tone: positive
+        public_default: true
+      - id: basecamp-ally
+        label: Basecamp Ally
+        min: 3.6
+        max: 4.29
+        tone: positive
+        public_default: true
+      - id: trail-partner
+        label: Trail Partner
+        min: 2.8
+        max: 3.59
+        tone: neutral
+        public_default: true
+      - id: rocky-path
+        label: Rocky Path
+        min: 2.0
+        max: 2.79
+        tone: caution
+        public_default: false
+      - id: greedy-goblin
+        label: Greedy Goblin
+        min: 1.0
+        max: 1.99
+        tone: caution
+        public_default: false
+
+topic_blueprints:
+  - id: startups
+    title: Startups Leaderboard
+    keeper: Ascendus
+    proof_metric_name: "3-Year Verified Revenue & Funding Growth"
+    proof_unit: usd_and_pct
+    criteria:
+      - { id: product_innovation, label: "Product Innovation & Craft", weight: 0.20 }
+      - { id: customer_traction, label: "Customer Love & Traction", weight: 0.20 }
+      - { id: founder_grit, label: "Founder Grit & Leadership", weight: 0.15 }
+      - { id: colorado_impact, label: "Colorado Community Impact", weight: 0.15 }
+      - { id: team_culture, label: "Team Culture & Workplace", weight: 0.10 }
+      - { id: market_ambition, label: "Category & Market Ambition", weight: 0.10 }
+      - { id: momentum, label: "Momentum & Velocity", weight: 0.10 }
+
+  - id: investors
+    title: Investors Leaderboard
+    keeper: Venturus
+    proof_metric_name: "3-Year Verified Colorado-HQ Capital Deployed"
+    proof_unit: usd
+    criteria:
+      - { id: founder_friendliness, label: "Founder Friendliness & Terms", weight: 0.20 }
+      - { id: process_speed, label: "Speed & Clarity of Process", weight: 0.15 }
+      - { id: post_invest_support, label: "Post-Investment Support", weight: 0.15 }
+      - { id: colorado_commitment, label: "Colorado Ecosystem Commitment", weight: 0.15 }
+      - { id: domain_insight, label: "Domain & Strategic Insight", weight: 0.15 }
+      - { id: follow_on_network, label: "Follow-On & Co-Investor Network", weight: 0.10 }
+      - { id: communication_trust, label: "Communication & Trust", weight: 0.10 }
+
+  - id: sponsors
+    title: Sponsors Leaderboard
+    keeper: Sponsorus
+    core_register_ui: true
+    proof_metric_name: "3-Year Verified Community Sponsor Dollars"
+    proof_unit: usd
+    criteria:
+      - { id: founder_value, label: "Direct Founder Value & Perks", weight: 0.20 }
+      - { id: program_backing, label: "Year-Round Event & Program Backing", weight: 0.20 }
+      - { id: low_pitch_respect, label: "Zero-Spam & Low-Pitch Respect", weight: 0.15 }
+      - { id: grassroots_commitment, label: "Colorado Grassroots Commitment", weight: 0.15 }
+      - { id: mentor_access, label: "Access to Mentors & Resources", weight: 0.10 }
+      - { id: regional_reach, label: "Inclusivity Across Colorado Regions", weight: 0.10 }
+      - { id: reliability, label: "Follow-Through & Reliability", weight: 0.10 }
+
+  - id: nonprofits
+    title: Nonprofits & Civic Hubs Leaderboard
+    keeper: Leaderbeard
+    proof_metric_name: "3-Year Verified Program Impact Hours or Grants"
+    proof_unit: usd_or_hours
+    criteria:
+      - { id: program_outcomes, label: "Measurable Community Outcomes", weight: 0.25 }
+      - { id: transparency, label: "Financial & Governance Transparency", weight: 0.20 }
+      - { id: accessibility, label: "Equitable Access & Outreach", weight: 0.20 }
+      - { id: responsiveness, label: "Partner & Volunteer Support", weight: 0.20 }
+      - { id: momentum, label: "Year-Over-Year Reach Growth", weight: 0.15 }
+
+  - id: open-source
+    title: Open-Source Projects Leaderboard
+    keeper: Leaderbeard
+    proof_metric_name: "3-Year Verified Maintainer Releases & Contributor Growth"
+    proof_unit: count
+    criteria:
+      - { id: code_quality, label: "Reliability & Documentation Craft", weight: 0.25 }
+      - { id: security_hygiene, label: "Security & Dependency Hygiene", weight: 0.20 }
+      - { id: maintainer_kindness, label: "Welcoming Review & Triage", weight: 0.20 }
+      - { id: real_adoption, label: "Production Utility", weight: 0.20 }
+      - { id: release_cadence, label: "Steady Release Momentum", weight: 0.15 }
+
+  - id: custom
+    title: Custom Community Leaderboard
+    keeper: Leaderbeard
+    proof_metric_name: "3-Year Verified Proof Metric"
+    proof_unit: custom
+    criteria:
+      - { id: quality, label: "Craft & Quality", weight: 0.25 }
+      - { id: impact, label: "Community Impact", weight: 0.25 }
+      - { id: trust, label: "Trust & Reliability", weight: 0.20 }
+      - { id: openness, label: "Access & Generosity", weight: 0.15 }
+      - { id: momentum, label: "Momentum", weight: 0.15 }
+
+mcp:
+  protocols:
+    - "2026-07-28"
+    - "2025-06-18"
+  registry_namespace: "io.github.Colorado-Startups/leaderbeard"
+  supported_surfaces:
+    - chatgpt
+    - claude
+    - copilot
+    - m365-copilot
+    - grok-build
+    - devin
+    - opencode
+    - lm-studio
+    - antigravity
+    - gemini
+    - anythingllm
+    - goose
+    - zed
+  blocked_domain_suffixes:
+    - ".cn"

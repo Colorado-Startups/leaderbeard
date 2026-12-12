@@ -1,0 +1,18 @@
+# Architecture
+
+```mermaid
+flowchart TB
+  DIR["Git Directory (YAML + First-Party HTTPS)"] --> VAL["Strict TypeScript Validator"]
+  VAL --> DIST["Deterministic dist/*.json"]
+  D1["Cloudflare D1 (Ratings + 90d Proof Vault)"] --> WORKER["Cloudflare Worker (HTML + JSON + /mcp)"]
+  DIST --> WORKER
+  R2["Cloudflare R2 (Media & Exports)"] --> WORKER
+  WORKER --> AI["13+ AI Desktops via /mcp"]
+```
+
+| Layer | Language & Runtime | Responsibility |
+| --- | --- | --- |
+| Core Engine (`src/`) | `100%` Strict TypeScript (`Node >= 24`) | Directory validation, Proof projections, Bayesian + decay Karma, Boss audit checks |
+| Edge Runtime (`worker/`) | Cloudflare Workers + D1 + R2 + Turnstile + Email | Public HTML/JSON, verified rating intake, private Proof vault, 90-day auto-purge |
+| MCP Bridge (`mcp/`) | Dual-spec Streamable HTTP + Stdio TS | `2026-07-28` (`server/discover`) + `2025-06-18` (`initialize`) + 6 read-only tools |
+| Linux Desktop (`desktop-linux/`) | Tauri `2.13` (`TS ~85%` + Thin Rust `~450 LOC`) | Free open-source desktop installer and atomic `0600` AI CLI config merger |

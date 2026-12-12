@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coloradostartups.org/schemas/leaderboard.config.schema.json",
+  "title": "Leaderbeard Community Configuration",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "slug",
+    "communityName",
+    "topic",
+    "siteUrl",
+    "keeperName",
+    "proof",
+    "karma"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "communityName": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 120
+    },
+    "topic": {
+      "enum": ["startups", "investors", "sponsors", "nonprofits", "open-source", "custom"]
+    },
+    "siteUrl": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://"
+    },
+    "keeperName": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 40
+    },
+    "coreRegisterOnly": {
+      "type": "boolean",
+      "default": false
+    },
+    "proof": {
+      "type": "object",
+      "required": ["metricName", "unit", "rollingYears", "intakeMonth", "revealMonth", "rawPurgeDays"],
+      "additionalProperties": false,
+      "properties": {
+        "metricName": { "type": "string", "minLength": 3 },
+        "unit": { "enum": ["usd", "usd_and_pct", "usd_or_hours", "count", "pct", "custom"] },
+        "rollingYears": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "intakeMonth": { "type": "string" },
+        "revealMonth": { "type": "string" },
+        "rawPurgeDays": { "type": "integer", "minimum": 1, "maximum": 365 }
+      }
+    },
+    "karma": {
+      "type": "object",
+      "required": [
+        "priorMean",
+        "bayesianM",
+        "halfLifeMonths",
+        "minPublicRatings",
+        "visibilityMode",
+        "criteria"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "priorMean": { "type": "number", "minimum": 1, "maximum": 5 },
+        "bayesianM": { "type": "number", "minimum": 1, "maximum": 100 },
+        "halfLifeMonths": { "type": "number", "minimum": 1, "maximum": 120 },
+        "minPublicRatings": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "visibilityMode": { "enum": ["top-public", "full-public"] },
+        "criteria": {
+          "type": "array",
+          "minItems": 5,
+          "maxItems": 7,
+          "items": {
+            "type": "object",
+            "required": ["id", "label", "weight"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+              "label": { "type": "string", "minLength": 2, "maxLength": 80 },
+              "weight": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }
+            }
+          }
+        }
+      }
+    }
+  }
+}
