@@ -12,7 +12,9 @@
     "typecheck": "tsc --noEmit",
     "check:self-test": "node tools/checks.ts --self-test",
     "check": "node tools/checks.ts",
-    "test": "node --test \"test/**/*.test.ts\""
+    "test": "node --test \"test/**/*.test.ts\"",
+    "desktop:build": "node desktop-linux/scripts/build-dist.ts",
+    "desktop:test": "node --test \"desktop-linux/test/**/*.ts\""
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

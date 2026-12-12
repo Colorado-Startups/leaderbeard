@@ -28,6 +28,7 @@
     "test/**/*.ts",
     "worker/src/**/*.ts",
     "worker/test/**/*.ts",
-    "ui/**/*.ts"
+    "ui/**/*.ts",
+    "desktop-linux/**/*.ts"
   ]
 }

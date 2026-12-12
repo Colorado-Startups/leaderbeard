@@ -1,0 +1,12 @@
+{
+  "$schema": "https://gen.schemas.tauri.app/config/2/capability",
+  "identifier": "default",
+  "description": "Default capabilities for Leaderbeard Linux desktop window",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "dialog:default"
+  ]
+}

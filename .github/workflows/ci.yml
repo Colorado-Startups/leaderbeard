@@ -24,6 +24,7 @@ jobs:
         mcp/**
         worker/**
         ui/**
+        desktop-linux/**
         blueprints/**
         schemas/**
         skills/**
@@ -36,12 +37,14 @@ jobs:
         tsconfig.json
         server.json
         .github/workflows/ci.yml
+        .github/workflows/linux-release.yml
       standard-paths: |
         src/**
         tools/**
         mcp/**
         worker/**
         ui/**
+        desktop-linux/**
         test/**
         package.json
         package-lock.json
@@ -51,9 +54,11 @@ jobs:
         node tools/checks.ts --self-test
         node tools/checks.ts
         npx tsc --noEmit
-        node --test "test/**/*.ts" "mcp/**/*.ts" "worker/test/**/*.ts" "ui/test/**/*.ts"
+        node desktop-linux/scripts/build-dist.ts --check
+        node --test "test/**/*.ts" "mcp/**/*.ts" "worker/test/**/*.ts" "ui/test/**/*.ts" "desktop-linux/test/**/*.ts"
       standard: |
         node tools/checks.ts --self-test
         node tools/checks.ts
         npx tsc --noEmit
-        node --test "test/**/*.ts" "mcp/**/*.ts" "worker/test/**/*.ts" "ui/test/**/*.ts"
+        node desktop-linux/scripts/build-dist.ts --check
+        node --test "test/**/*.ts" "mcp/**/*.ts" "worker/test/**/*.ts" "ui/test/**/*.ts" "desktop-linux/test/**/*.ts"
