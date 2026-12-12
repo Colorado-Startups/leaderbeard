@@ -434,3 +434,36 @@ test("stdio-server.ts handles 2026-07-28, 2025-06-18, batch, tools, and parse er
     await client.close();
   }
 });
+
+test("compatible MCP client headers (2025-11-25, 2025-03-26, 2024-11-05) and annotations.title", () => {
+  const core = createLeaderbeardCore(DEFAULT_LEADERBEARD_DATASET);
+
+  for (const version of ["2025-11-25", "2025-03-26", "2024-11-05"] as const) {
+    const meta = extractRequestProtocolMetadata({ jsonrpc: "2.0", id: 1, method: "initialize" }, version);
+    assert.equal(meta.supported, true);
+    assert.equal(meta.resolvedVersion, version);
+
+    const initReply = core.handleMessage(
+      {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: { protocolVersion: version, capabilities: {}, clientInfo: { name: "claude", version: "1.0.0" } },
+      },
+      { protocolVersion: version },
+    );
+    assert.equal((initReply?.result as Record<string, unknown>).protocolVersion, version);
+  }
+
+  const listReply = core.handleMessage({ jsonrpc: "2.0", id: 2, method: "tools/list" });
+  const tools = ((listReply?.result as Record<string, unknown>).tools ?? []) as Array<{
+    name: string;
+    annotations?: { title?: string; readOnlyHint?: boolean };
+  }>;
+  assert.equal(tools.length, TOOL_NAMES.length);
+  for (const tool of tools) {
+    assert.equal(typeof tool.annotations?.title, "string");
+    assert.ok((tool.annotations?.title ?? "").length > 0);
+    assert.equal(tool.annotations?.readOnlyHint, true);
+  }
+});

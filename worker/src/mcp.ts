@@ -218,6 +218,43 @@ export function handleProtectedResourceMetadataRequest(request: Request, env: Wo
   });
 }
 
+function bestAcceptQuality(acceptHeader: string, targetType: string): number {
+  const [targetMain, targetSub] = targetType.toLowerCase().split("/");
+  let bestSpecificity = -1;
+  let bestQ = 0;
+
+  for (const rawRange of acceptHeader.split(",")) {
+    const parts = rawRange.split(";").map((part) => part.trim().toLowerCase());
+    const mediaType = parts[0];
+    if (!mediaType) continue;
+    const [rangeMain, rangeSub] = mediaType.split("/");
+    let specificity = -1;
+    if (rangeMain === targetMain && rangeSub === targetSub) {
+      specificity = 3;
+    } else if (rangeMain === targetMain && rangeSub === "*") {
+      specificity = 2;
+    } else if (mediaType === "*/*") {
+      specificity = 1;
+    }
+    if (specificity < 0) continue;
+
+    let q = 1;
+    for (const param of parts.slice(1)) {
+      const match = /^q\s*=\s*(.+)$/.exec(param);
+      if (match) {
+        const parsed = Number.parseFloat(match[1] ?? "");
+        q = Number.isFinite(parsed) && parsed > 0 ? Math.min(1, parsed) : 0;
+      }
+    }
+    if (specificity > bestSpecificity || (specificity === bestSpecificity && q > bestQ)) {
+      bestSpecificity = specificity;
+      bestQ = q;
+    }
+  }
+
+  return bestQ;
+}
+
 export async function handleMcpRequest(
   request: Request,
   env: WorkerEnv,
@@ -235,6 +272,24 @@ export async function handleMcpRequest(
   const endpointUrl = resolveSafeMcpEndpointUrl(request.url, env);
 
   if (request.method === "GET") {
+    const accept = request.headers.get("Accept") ?? "";
+    const wantsSse = bestAcceptQuality(accept, "text/event-stream") > 0;
+    const acceptsJson = bestAcceptQuality(accept, "application/json") > 0;
+    if (wantsSse && !acceptsJson) {
+      return Response.json(
+        { ok: false, error: "SSE stream is not offered on this stateless endpoint; use HTTP POST /mcp." },
+        {
+          status: 405,
+          headers: {
+            ...SECURITY_HEADERS,
+            ...MCP_CORS_HEADERS,
+            Allow: "GET, POST, OPTIONS",
+            "Cache-Control": "no-store",
+          },
+        },
+      );
+    }
+
     const dataset = await loadPublicDatasetFromD1(env.DB, env, karmaConfig, nowIso, endpointUrl);
     const core = createLeaderbeardCore(dataset);
     const protoMeta = extractRequestProtocolMetadata(null, headerVersion);

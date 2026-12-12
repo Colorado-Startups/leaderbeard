@@ -869,4 +869,64 @@ test("/forge serves light-only Forge Setup UI and /mcp + RFC 9728 serve dual-spe
     env,
   );
   assert.equal(parseErrRes.status, 400);
+
+  // 9. GET /mcp honors RFC 9110 media-range Accept negotiation (405 for SSE-only, 200 when JSON accepted directly or via wildcard)
+  for (const sseOnlyAccept of [
+    "text/event-stream",
+    "Text/Event-Stream",
+    "text/event-stream, application/json;q=0",
+    "text/event-stream, */*, application/json;q=0",
+    "text/event-stream, application/json-seq",
+  ]) {
+    const sseRes = await handler.fetch(
+      new Request("https://leaderbeard.example/mcp", {
+        method: "GET",
+        headers: { Accept: sseOnlyAccept },
+      }),
+      env,
+    );
+    assert.equal(sseRes.status, 405, `Expected 405 for Accept: ${sseOnlyAccept}`);
+    assert.equal(sseRes.headers.get("Allow"), "GET, POST, OPTIONS");
+  }
+
+  for (const jsonAccept of [
+    "application/json, text/event-stream",
+    "Text/Event-Stream, application/*",
+    "Text/Event-Stream, */*;q=0.5",
+  ]) {
+    const dualAcceptGetRes = await handler.fetch(
+      new Request("https://leaderbeard.example/mcp", {
+        method: "GET",
+        headers: { Accept: jsonAccept },
+      }),
+      env,
+    );
+    assert.equal(dualAcceptGetRes.status, 200, `Expected 200 for Accept: ${jsonAccept}`);
+  }
+
+  const claudeInitRes = await handler.fetch(
+    new Request("https://leaderbeard.example/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "MCP-Protocol-Version": "2025-11-25" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 5,
+        method: "initialize",
+        params: { protocolVersion: "2025-11-25", capabilities: {} },
+      }),
+    }),
+    env,
+  );
+  assert.equal(claudeInitRes.status, 200);
+  assert.equal(claudeInitRes.headers.get("MCP-Protocol-Version"), "2025-11-25");
+
+  const unsupportedHeaderRes = await handler.fetch(
+    new Request("https://leaderbeard.example/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "MCP-Protocol-Version": "1999-01-01" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 6, method: "tools/list" }),
+    }),
+    env,
+  );
+  assert.equal(unsupportedHeaderRes.status, 400);
 });

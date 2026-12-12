@@ -36,7 +36,13 @@ export const DISCLOSURE =
 export const REGISTRY_NAMESPACE = "io.github.Colorado-Startups/leaderbeard" as const;
 
 export const SUPPORTED_PROTOCOL_VERSIONS = ["2026-07-28", "2025-06-18"] as const;
-export type ProtocolVersion = (typeof SUPPORTED_PROTOCOL_VERSIONS)[number];
+export const COMPATIBLE_PROTOCOL_VERSIONS = [
+  ...SUPPORTED_PROTOCOL_VERSIONS,
+  "2025-11-25",
+  "2025-03-26",
+  "2024-11-05",
+] as const;
+export type ProtocolVersion = (typeof COMPATIBLE_PROTOCOL_VERSIONS)[number];
 
 export const TOOL_NAMES = [
   "search_directory",
@@ -60,6 +66,7 @@ export interface ToolDefinition {
   readonly name: ToolName;
   readonly description: string;
   readonly annotations: {
+    readonly title: string;
     readonly readOnlyHint: true;
     readonly destructiveHint: false;
     readonly idempotentHint: true;
@@ -144,12 +151,14 @@ export const SERVER_INFO = {
 const TOOL_SPECS: Record<
   ToolName,
   {
+    readonly title: string;
     readonly summary: string;
     readonly properties: Readonly<Record<string, unknown>>;
     readonly required?: readonly string[];
   }
 > = {
   search_directory: {
+    title: "Search Directory",
     summary: "Filter verified alphabetical directory entries by query, region, or sector.",
     properties: {
       query: { type: "string", description: "Case-insensitive text filter across name, sector, region, and summary." },
@@ -159,6 +168,7 @@ const TOOL_SPECS: Record<
     },
   },
   proof_leaderboard: {
+    title: "Proof ($) Leaderboard",
     summary: "Query annual 3-year verified Proof ($) range standings with zero private dollar amounts.",
     properties: {
       cycleYear: { type: "integer", minimum: 2020, maximum: 2100, description: "Optional Proof cycle year filter." },
@@ -167,6 +177,7 @@ const TOOL_SPECS: Record<
     },
   },
   karma_leaderboard: {
+    title: "Community Karma Leaderboard",
     summary: "Query Bayesian and 24-month decayed Community Karma standings honoring top-public quorum gating.",
     properties: {
       tier: {
@@ -179,6 +190,7 @@ const TOOL_SPECS: Record<
     },
   },
   entity_profile: {
+    title: "Entity Profile",
     summary: "Fetch a first-party profile, Proof range standing, Karma quorum status, and 2D quadrant placement.",
     properties: {
       id: { type: "string", description: "Kebab-case entity identifier." },
@@ -186,12 +198,14 @@ const TOOL_SPECS: Record<
     required: ["id"],
   },
   quadrant_summary: {
+    title: "Quadrant Summary",
     summary: "Aggregate entity counts across the four 2D Proof x Community Karma quadrants.",
     properties: {
       region: { type: "string", description: "Optional region filter." },
     },
   },
   export_blueprint: {
+    title: "Export AI Surface Blueprint",
     summary: "Export sanitized community config and per-client configs for 13+ AI Desktops.",
     properties: {
       surface: {
@@ -211,6 +225,7 @@ export const TOOLS: readonly ToolDefinition[] = TOOL_NAMES.map((name) => ({
   name,
   description: `${DISCLOSURE} ${TOOL_SPECS[name].summary}`,
   annotations: {
+    title: TOOL_SPECS[name].title,
     readOnlyHint: true,
     destructiveHint: false,
     idempotentHint: true,
@@ -400,7 +415,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isProtocolVersion(value: unknown): value is ProtocolVersion {
-  return typeof value === "string" && (SUPPORTED_PROTOCOL_VERSIONS as readonly string[]).includes(value);
+  return typeof value === "string" && (COMPATIBLE_PROTOCOL_VERSIONS as readonly string[]).includes(value);
 }
 
 function isToolName(value: unknown): value is ToolName {
