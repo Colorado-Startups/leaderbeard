@@ -188,7 +188,9 @@ export function createWorkerHandler(deps: WorkerDeps = {}): WorkerHandler {
       const purge = await purgeExpiredProofSubmissions(env.DB, nowIso);
       await recomputeAggregates(env.DB, karmaConfig, nowIso);
 
-      const isWeeklyMonday = controller.cron.trim().endsWith("1");
+      const isWeeklyMonday =
+        new Date(controller.scheduledTime).getUTCDay() === 1 ||
+        controller.cron.trim().endsWith("1");
       if (isWeeklyMonday || purge.purgedProofCount > 0) {
         await writePublicSnapshotToR2(env, karmaConfig, nowIso);
       }

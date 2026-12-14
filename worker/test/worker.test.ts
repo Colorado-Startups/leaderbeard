@@ -699,11 +699,27 @@ test("scheduled cron purges raw proof_submissions past 90d while preserving publ
     );
   }
 
-  // Run weekly Monday cron and verify sanitized R2 snapshots exist.
+  // Clear R2 objects from the Sunday purge run so Monday snapshot assertions are isolated.
+  r2Objects.clear();
+
+  // Non-Monday with zero purges must not rewrite R2 snapshots.
+  setNow("2026-07-07T03:00:00.000Z");
   await handler.scheduled(
     {
-      cron: "0 13 * * 1",
-      scheduledTime: Date.parse("2026-07-06T13:00:00.000Z"),
+      cron: "0 3 * * *",
+      scheduledTime: Date.parse("2026-07-07T03:00:00.000Z"),
+      noRetry() {},
+    },
+    env,
+  );
+  assert.equal(r2Objects.size, 0);
+
+  // Run daily cron on a Monday (UTC day 1) and verify weekly R2 snapshots are freshly generated.
+  setNow("2026-07-06T03:00:00.000Z");
+  await handler.scheduled(
+    {
+      cron: "0 3 * * *",
+      scheduledTime: Date.parse("2026-07-06T03:00:00.000Z"),
       noRetry() {},
     },
     env,
@@ -712,8 +728,21 @@ test("scheduled cron purges raw proof_submissions past 90d while preserving publ
   const r2Stats = r2Objects.get("snapshots/latest-stats.json");
   assert.ok(r2Dir && r2Dir.includes("Colorado Ecosystem Demo"));
   assert.ok(r2Stats && r2Stats.includes("integritySynergy"));
+  assert.ok(r2Stats.includes("2026-07-06T03:00:00.000Z"));
   assert.equal(r2Dir.includes("915000"), false);
   assert.equal(r2Dir.includes("expired-raw-sheet-secret"), false);
+
+  // Legacy cron pattern ending in "1" still triggers a snapshot fallback.
+  r2Objects.clear();
+  await handler.scheduled(
+    {
+      cron: "0 13 * * 1",
+      scheduledTime: Date.parse("2026-07-07T13:00:00.000Z"),
+      noRetry() {},
+    },
+    env,
+  );
+  assert.ok(r2Objects.has("snapshots/latest-directory.json"));
 });
 
 test("/forge serves light-only Forge Setup UI and /mcp + RFC 9728 serve dual-spec live D1 data with zero leaks", async () => {
