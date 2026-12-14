@@ -19,7 +19,6 @@ import { FORGE_CLIENT_JS, FORGE_CSS } from "./forge-assets.ts";
 import { renderLeaderboardHtml } from "./html.ts";
 import {
   handleMcpRequest,
-  handleProtectedResourceMetadataRequest,
   resolveSafeMcpEndpointUrl,
 } from "./mcp.ts";
 import { handleProofIntake, purgeExpiredProofSubmissions } from "./proof-intake.ts";
@@ -139,13 +138,6 @@ export function createWorkerHandler(deps: WorkerDeps = {}): WorkerHandler {
 
         if (url.pathname === "/mcp") {
           return await handleMcpRequest(request, env, karmaConfig, nowIso);
-        }
-
-        if (
-          url.pathname === "/.well-known/oauth-protected-resource" ||
-          url.pathname === "/.well-known/oauth-protected-resource/mcp"
-        ) {
-          return handleProtectedResourceMetadataRequest(request, env);
         }
 
         if (request.method === "GET" && url.pathname === "/directory.json") {

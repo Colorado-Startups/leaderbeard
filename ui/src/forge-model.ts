@@ -3,7 +3,6 @@
 // 3 Audit Boss Battles, and Anvil Seal verification for Leaderbeard Forge of Standings.
 
 import {
-  buildProtectedResourceMetadata,
   createLeaderbeardCore,
   DISCLOSURE,
   runBossTowerOfBabel,
@@ -1186,7 +1185,6 @@ export interface ForgeExportBundle {
   readonly disclosure: string;
   readonly config: LeaderboardConfig;
   readonly mcpEndpointUrl: string;
-  readonly protectedResourceMetadata: ReturnType<typeof buildProtectedResourceMetadata>;
   readonly surfaces: readonly SurfacePackage[];
   readonly synergy: { readonly multiplier: number; readonly activeCount: number; readonly label: string };
 }
@@ -1200,10 +1198,6 @@ export function exportForgeBundle(state: ForgeState): ForgeExportBundle {
     serverName: config.slug,
     title: `${config.communityName} (${config.keeperName})`,
   });
-  const protectedResourceMetadata = buildProtectedResourceMetadata({
-    resourceUrl: safeEndpoint,
-    authorizationServers: [config.siteUrl],
-  });
 
   // Also ensure core initializes cleanly with the exported config.
   createLeaderbeardCore({
@@ -1216,7 +1210,6 @@ export function exportForgeBundle(state: ForgeState): ForgeExportBundle {
     disclosure: DISCLOSURE,
     config,
     mcpEndpointUrl: safeEndpoint,
-    protectedResourceMetadata,
     surfaces,
     synergy: getForgeSynergy(state),
   };

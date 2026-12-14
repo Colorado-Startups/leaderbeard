@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Tests for Leaderbeard dual-spec MCP (2026-07-28 + 2025-06-18), RFC 9728, 6 read-only tools,
+// Tests for Leaderbeard dual-spec MCP (2026-07-28 + 2025-06-18), 6 read-only tools,
 // Boss 3 Tower of Babel, 13-surface packager, stdio server, and .cn/PRC domain rejection.
 
 import assert from "node:assert/strict";
@@ -14,9 +14,7 @@ import {
   DISCLOSURE,
   REGISTRY_NAMESPACE,
   TOOL_NAMES,
-  buildProtectedResourceMetadata,
   buildProtocolResponseHeaders,
-  buildWwwAuthenticateHeader,
   createLeaderbeardCore,
   extractRequestProtocolMetadata,
   runBossTowerOfBabel,
@@ -148,6 +146,9 @@ test("dual-spec MCP: 2026-07-28 server/discover, per-request version metadata, a
   assert.deepEqual(discover.supportedVersions, ["2026-07-28", "2025-06-18"]);
   assert.equal(discover.registryNamespace, REGISTRY_NAMESPACE);
   assert.equal(discover.disclosure, DISCLOSURE);
+  const discoverAuth = discover.auth as Record<string, unknown>;
+  assert.equal(discoverAuth.mode, "public-read-only");
+  assert.equal("protectedResourceMetadataPath" in discoverAuth, false);
   assert.equal((discover._meta as Record<string, unknown>).protocolVersion, "2026-07-28");
   assert.equal((discover._meta as Record<string, unknown>).versionSource, "meta");
   assert.equal(
@@ -191,22 +192,6 @@ test("dual-spec MCP: 2026-07-28 server/discover, per-request version metadata, a
   // Unknown method returns -32601
   const unknownMethod = core.handleMessage({ jsonrpc: "2.0", id: 5, method: "resources/list" });
   assert.equal(unknownMethod?.error?.code, -32601);
-});
-
-test("RFC 9728 protected-resource metadata and WWW-Authenticate helper", () => {
-  const metadata = buildProtectedResourceMetadata();
-  assert.equal(metadata.resource, "https://coloradostartups.org/mcp/leaderbeard");
-  assert.deepEqual(metadata.bearer_methods_supported, ["header"]);
-  assert.deepEqual(metadata.scopes_supported, ["mcp:read"]);
-  assert.ok(metadata.authorization_servers.includes("https://coloradostartups.org"));
-
-  const header = buildWwwAuthenticateHeader("https://coloradostartups.org/.well-known/oauth-protected-resource");
-  assert.match(header, /^Bearer resource_metadata="https:\/\/coloradostartups\.org/);
-
-  assert.throws(
-    () => buildProtectedResourceMetadata({ resourceUrl: "https://mcp.example.cn/mcp" }),
-    /Blocked \.cn/,
-  );
 });
 
 test("all 6 read-only tools work and preserve top-public and Proof privacy boundaries", () => {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Pure dual-spec MCP core (2026-07-28 server/discover + 2025-06-18 initialize), RFC 9728 helper,
+// Pure dual-spec MCP core (2026-07-28 server/discover + 2025-06-18 initialize),
 // 6 read-only leaderboard tools, and Boss 3 Tower of Babel probe verifier.
 // Zero Node builtins or import.meta.url so Cloudflare Workers and Node stdio share one module.
 
@@ -101,22 +101,6 @@ export interface RequestProtocolMetadata {
   readonly source: "header" | "params" | "meta" | "default";
 }
 
-export interface ProtectedResourceOptions {
-  readonly resourceUrl?: string;
-  readonly authorizationServers?: readonly string[];
-  readonly scopesSupported?: readonly string[];
-  readonly documentationUrl?: string;
-}
-
-export interface ProtectedResourceMetadata {
-  readonly resource: string;
-  readonly authorization_servers: readonly string[];
-  readonly scopes_supported: readonly string[];
-  readonly bearer_methods_supported: readonly ["header"];
-  readonly resource_name: string;
-  readonly resource_documentation: string;
-}
-
 export interface LeaderbeardDataset {
   readonly config: LeaderboardConfig;
   readonly entities: readonly DirectoryEntity[];
@@ -137,7 +121,6 @@ export interface BossTowerOfBabelResult {
 export interface TowerOfBabelProbeOverrides {
   readonly endpointUrl?: string;
   readonly handlePayload?: (payload: unknown, context?: RequestContext) => unknown;
-  readonly protectedResourceMetadata?: ProtectedResourceMetadata;
   readonly testBlockedCnHost?: string;
 }
 
@@ -515,40 +498,6 @@ export function buildProtocolResponseHeaders(protocolVersion: ProtocolVersion): 
   };
 }
 
-/** Builds RFC 9728 OAuth 2.0 Protected Resource Metadata for public or bearer-protected /mcp endpoints. */
-export function buildProtectedResourceMetadata(
-  options: ProtectedResourceOptions = {},
-): ProtectedResourceMetadata {
-  const resource = options.resourceUrl ?? DEFAULT_MCP_URL;
-  validateSafeMcpEndpoint(resource);
-
-  const authServers = options.authorizationServers ?? ["https://coloradostartups.org"];
-  for (const serverUrl of authServers) {
-    validateSafeMcpEndpoint(serverUrl);
-  }
-
-  const documentationUrl = options.documentationUrl ?? "https://github.com/Colorado-Startups/leaderbeard";
-  validateSafeMcpEndpoint(documentationUrl);
-
-  const scopesSupported = options.scopesSupported ?? ["mcp:read"];
-
-  return {
-    resource,
-    authorization_servers: [...authServers],
-    scopes_supported: [...scopesSupported],
-    bearer_methods_supported: ["header"],
-    resource_name: SERVER_INFO.title,
-    resource_documentation: documentationUrl,
-  };
-}
-
-/** Builds an RFC 9728 WWW-Authenticate challenge header pointing to /.well-known/oauth-protected-resource. */
-export function buildWwwAuthenticateHeader(resourceMetadataUrl: string, scope = "mcp:read"): string {
-  validateSafeMcpEndpoint(resourceMetadataUrl);
-  const safeScope = scope.replace(/["\\\r\n]/g, "");
-  return `Bearer resource_metadata="${resourceMetadataUrl}", scope="${safeScope}"`;
-}
-
 function sanitizeConfig(config: LeaderboardConfig): LeaderboardConfig {
   return {
     schemaVersion: config.schemaVersion,
@@ -908,7 +857,6 @@ export function createLeaderbeardCore(dataset: LeaderbeardDataset = DEFAULT_LEAD
           },
           tools: TOOLS,
           auth: {
-            protectedResourceMetadataPath: "/.well-known/oauth-protected-resource",
             mode: "public-read-only",
           },
           surfacesCount: AI_SURFACE_IDS.length,
@@ -976,7 +924,7 @@ export function createLeaderbeardCore(dataset: LeaderbeardDataset = DEFAULT_LEAD
   return { runTool, handleMessage, handlePayload };
 }
 
-/** Boss 3 ("Tower of Babel"): automated probe verifier for dual-spec MCP, RFC 9728, 6 tools, and 13+ surfaces. */
+/** Boss 3 ("Tower of Babel"): automated probe verifier for dual-spec MCP, 6 tools, and 13+ surfaces. */
 export function runBossTowerOfBabel(
   dataset: LeaderbeardDataset = DEFAULT_LEADERBEARD_DATASET,
   overrides: TowerOfBabelProbeOverrides = {},
@@ -1093,24 +1041,7 @@ export function runBossTowerOfBabel(
     checkedTools.push(toolName);
   }
 
-  // 5. Verify RFC 9728 protected-resource metadata.
-  try {
-    const metadata =
-      overrides.protectedResourceMetadata ??
-      buildProtectedResourceMetadata({ resourceUrl: endpointUrl });
-    validateSafeMcpEndpoint(metadata.resource);
-    if (
-      !Array.isArray(metadata.bearer_methods_supported) ||
-      !metadata.bearer_methods_supported.includes("header") ||
-      metadata.scopes_supported.length === 0
-    ) {
-      findings.push("RFC 9728 protected-resource metadata missing bearer header method or scopes.");
-    }
-  } catch (err) {
-    findings.push(`RFC 9728 protected-resource metadata invalid: ${err instanceof Error ? err.message : String(err)}`);
-  }
-
-  // 6. Verify 13+ AI Desktop surface configs and .cn host rejection.
+  // 5. Verify 13+ AI Desktop surface configs and .cn host rejection.
   if (findings.length === 0 || AI_SURFACE_IDS.length >= 13) {
     try {
       const surfaces = buildAllSurfaceConfigs({ endpointUrl });
