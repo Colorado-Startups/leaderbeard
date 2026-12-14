@@ -134,7 +134,7 @@ export function buildSurfaceConfig(surface: AiSurfaceId, options: SurfaceBuildOp
     mcpUrl: hasQueryOrHash ? baseUrl : endpointUrl,
   });
   const remoteConfig = hasQueryOrHash
-    ? recipe.remoteConfig.replaceAll(baseUrl, endpointUrl)
+    ? recipe.remoteConfig.replaceAll(baseUrl, () => endpointUrl)
     : recipe.remoteConfig;
   const format = toSurfaceFormat(recipe.configFormat);
 

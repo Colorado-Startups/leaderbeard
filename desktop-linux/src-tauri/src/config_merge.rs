@@ -153,24 +153,19 @@ fn merge_json(existing: &str, snippet: &str, surface: &str, server: &str) -> Res
         serde_json::from_str::<Value>(existing).map_err(|e| format!("Existing config is invalid JSON: {e}"))?
             .as_object().ok_or("Existing config must be a JSON object.")?.clone()
     };
-    let key = match surface {
-        "copilot" => Some("servers"),
-        "opencode" => Some("mcp"),
-        "zed" => Some("context_servers"),
-        "m365-copilot" => None,
-        _ => Some("mcpServers"),
+    let ckey = match surface {
+        "copilot" | "github-copilot" => "servers",
+        "opencode" => "mcp",
+        "zed" => "context_servers",
+        _ => "mcpServers",
     };
-    if let Some(ckey) = key {
-        let mut container = match base.get(ckey) {
-            Some(v) => v.as_object().ok_or("Container key must be a JSON object.")?.clone(),
-            None => serde_json::Map::new(),
-        };
-        let entry = s_obj.get(ckey).and_then(|v| v.as_object()).and_then(|m| m.get(server)).ok_or("Missing entry.")?;
-        container.insert(server.to_string(), entry.clone());
-        base.insert(ckey.to_string(), Value::Object(container));
-    } else {
-        for (k, v) in s_obj { base.insert(k.clone(), v.clone()); }
-    }
+    let mut container = match base.get(ckey) {
+        Some(v) => v.as_object().ok_or("Container key must be a JSON object.")?.clone(),
+        None => serde_json::Map::new(),
+    };
+    let entry = s_obj.get(ckey).and_then(|v| v.as_object()).and_then(|m| m.get(server)).ok_or("Missing entry.")?;
+    container.insert(server.to_string(), entry.clone());
+    base.insert(ckey.to_string(), Value::Object(container));
     serde_json::to_string_pretty(&Value::Object(base)).map(|s| format!("{s}\n")).map_err(|e| e.to_string())
 }
 
@@ -284,5 +279,23 @@ mod tests {
         let err = assert_no_ancestor_symlinks(&link_dir.join("sub/config.json")).unwrap_err();
         assert!(err.contains("symbolic link"));
         let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn merges_github_copilot_into_servers_and_m365_copilot_into_mcp_servers_preserving_siblings() {
+        let gh_existing = "{\n  \"inputs\": [],\n  \"servers\": {\"other\": {\"type\": \"http\", \"url\": \"https://example.org/mcp\"}}\n}\n";
+        let gh_snippet = "{\n  \"servers\": {\"leaderbeard\": {\"type\": \"http\", \"url\": \"https://coloradostartups.org/mcp/leaderbeard\"}}\n}\n";
+        let gh_merged = merge_json(gh_existing, gh_snippet, "github-copilot", "leaderbeard").unwrap();
+        let gh_val: Value = serde_json::from_str(&gh_merged).unwrap();
+        assert!(gh_val["inputs"].is_array());
+        assert!(gh_val["servers"]["other"].is_object());
+        assert_eq!(gh_val["servers"]["leaderbeard"]["url"], "https://coloradostartups.org/mcp/leaderbeard");
+
+        let m365_existing = "{\n  \"mcpServers\": {\"existing\": {\"url\": \"https://example.org/m\"}}\n}\n";
+        let m365_snippet = "{\n  \"mcpServers\": {\"leaderbeard\": {\"url\": \"https://coloradostartups.org/mcp/leaderbeard\"}}\n}\n";
+        let m365_merged = merge_json(m365_existing, m365_snippet, "m365-copilot", "leaderbeard").unwrap();
+        let m365_val: Value = serde_json::from_str(&m365_merged).unwrap();
+        assert!(m365_val["mcpServers"]["existing"].is_object());
+        assert_eq!(m365_val["mcpServers"]["leaderbeard"]["url"], "https://coloradostartups.org/mcp/leaderbeard");
     }
 }

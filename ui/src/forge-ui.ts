@@ -198,7 +198,7 @@ function renderQuestQ0(state: ForgeState): string {
         </div>
         <div class="kpi-box">
           <div class="label">AI Desktops</div>
-          <div class="value">13+ MCP</div>
+          <div class="value">${AI_SURFACE_IDS.length} MCP</div>
         </div>
       </div>
       <div class="btn-row">
@@ -468,7 +468,7 @@ function renderQuestQ4(state: ForgeState): string {
         </div>
       </div>
       <div class="btn-row">
-        <button type="button" class="btn btn-primary" data-action="goto-quest" data-quest="q5">Next: Q5 Pair 13+ AI Desktops</button>
+        <button type="button" class="btn btn-primary" data-action="goto-quest" data-quest="q5">Next: Q5 Pair ${AI_SURFACE_IDS.length} AI Desktops</button>
       </div>
     </section>`;
 }
@@ -494,7 +494,7 @@ function renderQuestQ5(state: ForgeState): string {
     <section class="quest-panel" id="quest-q5">
       <div class="quest-header">
         <div>
-          <h2>${state.hud.hideGameHud ? "5. Dual-Spec MCP & AI Desktop Configs" : "Q5: Pair 13+ AI Desktops (2026-07-28 + 2025-06-18)"}</h2>
+          <h2>${state.hud.hideGameHud ? "5. Dual-Spec MCP & AI Desktop Configs" : `Q5: Pair ${AI_SURFACE_IDS.length} AI Desktops (2026-07-28 + 2025-06-18)`}</h2>
           <p>Generates client snippets for all ${surfaces.length} AI Desktops over HTTPS while automatically blocking .cn and PRC-hosted domains.</p>
         </div>
         <span class="tag">${surfaces.length} Surfaces</span>
