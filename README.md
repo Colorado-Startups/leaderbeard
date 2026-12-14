@@ -20,17 +20,18 @@ flowchart LR
 | Layer | Cadence | Rule |
 | --- | --- | --- |
 | Verified Directory | Always on | Alphabetical A-to-Z records backed by first-party HTTPS sources with zero private financials in git |
-| Proof Pillar (`$`) | Annual (`March` intake, `April` reveal) | Rolling 3-year verified dollar or growth metric; raw verification files purge `90` days post-publish |
-| Community Karma (`1` to `5`) | Always on | `5` to `7` weighted criteria (`sum = 1.00`), Bayesian `m = 10` (`C = 3.0`), `24`-month half-life decay, `top-public` at `N >= 5` |
+| Proof Pillar (`$` / `#`) | Annual (`March` intake, `April` reveal) | Past-year verified activity (`$`) or mentored hours (`#`); raw verification files purge `90` days post-publish |
+| Community Karma (`1` to `5`) | Always on | `5` to `7` weighted criteria (`sum = 1.00`) scoring impact, goodwill, and benefit to the world, Bayesian `m = 10` (`C = 3.0`), `24`-month half-life decay, `top-public` at `N >= 5` |
 | 2D Quadrant | Always on | Plots verified Proof (`$`) against Community Karma (`Community Champions`, `Beloved Emerging`, `High Proof`, `Directory Only`) |
 
 ## Customer Blueprints Built on Leaderbeard
 
-| Customer Instance | Proof (`$`) Metric | Karma Criteria |
+| Customer Instance | Past-Year Proof (`$` / `#`) Metric | Community Karma Pillar |
 | --- | --- | --- |
-| [Startup Leaderboard](https://github.com/Colorado-Startups/startup-leaderboard) (`Ascendus`) | 3-year Revenue Growth (`%` and range) + Funding Growth | `7` startup criteria (`Innovation`, `Traction`, `Grit`, `Colorado Impact`, `Culture`, `Ambition`, `Momentum`) |
-| [Investor Leaderboard](https://github.com/Colorado-Startups/investor-leaderboard) (`Venturus`) | 3-year Colorado-HQ Capital Deployed (`$`) | `7` investor criteria (`Friendliness`, `Speed`, `Support`, `Colorado Commitment`, `Insight`, `Network`, `Trust`) |
-| [Sponsor Leaderboard](https://github.com/Colorado-Startups/sponsor-leaderboard) (`Sponsorus`) | 3-year Community Sponsor Dollars (`$`) | `7` impact criteria (`Founder Value`, `Program Backing`, `Low-Pitch Respect`, `Grassroots`, `Mentors`, `Reach`, `Reliability`) |
+| [Startup Leaderboard](https://github.com/Colorado-Startups/startup-leaderboard) (`Ascendus`) | `Revenue + Fundraised Amount + Costs` (`$`, past year) | World impact, goodwill & benefit (`7` weighted criteria) |
+| [Investor Leaderboard](https://github.com/Colorado-Startups/investor-leaderboard) (`Venturus`) | `Amount Invested` (`$`, past year) | World impact, goodwill & benefit (`7` weighted criteria) |
+| [Sponsor Leaderboard](https://github.com/Colorado-Startups/sponsor-leaderboard) (`Sponsorus`) | `Amount Sponsored` (`$`, past year) | World impact, goodwill & benefit (`7` weighted criteria) |
+| [Mentor Leaderboard](https://github.com/Colorado-Startups/mentor-leaderboard) (`Mentorus`) | `Amount of Time Mentored` (`#` hours, past year) | World impact, goodwill & benefit (`7` weighted criteria) |
 
 ## Quickstart
 

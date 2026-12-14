@@ -3,8 +3,8 @@
 ```mermaid
 flowchart LR
   P1["Layer 1: Verified Directory (A-Z)"] --> Q["2D Proof x Karma Quadrant"]
-  P2["Layer 2: 3-Year Proof ($) (March -> April, 90d purge)"] --> Q
-  P3["Layer 3: Community Karma (m=10, 24m decay, N>=5 top-public)"] --> Q
+  P2["Layer 2: Past-Year Proof ($ or # hrs, March -> April, 90d purge)"] --> Q
+  P3["Layer 3: World Impact Karma (m=10, 24m decay, N>=5 top-public)"] --> Q
 ```
 
 | Parameter | Default Value | Purpose |

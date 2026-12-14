@@ -8,9 +8,34 @@ import type {
   KarmaConfig,
   PublicProofStanding,
   RawProofSubmission,
+  StartupActivityBreakdown,
 } from "./types.ts";
 
 const MS_PER_DAY = 86_400_000;
+
+/** Sums verified past-year startup Revenue + Fundraised Amount + Costs ($). */
+export function computeStartupActivityUsd(breakdown: StartupActivityBreakdown): number {
+  const parts = [breakdown.revenueUsd, breakdown.fundraisedUsd, breakdown.costsUsd];
+  for (const part of parts) {
+    if (!Number.isFinite(part) || part < 0) {
+      throw new Error("startup activity breakdown components must be nonnegative");
+    }
+  }
+  return breakdown.revenueUsd + breakdown.fundraisedUsd + breakdown.costsUsd;
+}
+
+/** Formats a verified hour figure into a public band so exact raw logs stay private. */
+export function formatProofRangeHours(hours: number): string {
+  if (!Number.isFinite(hours) || hours < 0) {
+    throw new Error("hours must be nonnegative");
+  }
+  if (hours < 10) return "0 to 10 hrs";
+  if (hours < 25) return "10 to 25 hrs";
+  if (hours < 50) return "25 to 50 hrs";
+  if (hours < 100) return "50 to 100 hrs";
+  if (hours < 250) return "100 to 250 hrs";
+  return "250+ hrs";
+}
 
 /** Formats a verified dollar figure into a public band so exact private revenue never leaks. */
 export function formatProofRangeUsd(amountUsd: number): string {
@@ -25,13 +50,26 @@ export function formatProofRangeUsd(amountUsd: number): string {
   return "$100M+";
 }
 
-/** Projects verified raw Proof submissions into sorted public standings with zero raw notes or exact private USD. */
-export function buildPublicProofStandings(submissions: readonly RawProofSubmission[]): PublicProofStanding[] {
+/** Projects verified raw Proof submissions into sorted public standings with zero raw notes or exact private figures. */
+export function buildPublicProofStandings(
+  submissions: readonly RawProofSubmission[],
+  options: { readonly unit?: "usd" | "hours" } = {},
+): PublicProofStanding[] {
   const verified = submissions.filter((s) => s.verified);
   if (verified.length === 0) return [];
 
-  const useGrowth = verified.every((s) => typeof s.growthPct === "number" && Number.isFinite(s.growthPct));
-  const metricOf = (s: RawProofSubmission): number => (useGrowth ? (s.growthPct as number) : s.amountUsd);
+  const unit = options.unit ?? "usd";
+  const useGrowth =
+    unit === "usd" && verified.every((s) => typeof s.growthPct === "number" && Number.isFinite(s.growthPct));
+  const metricOf = (s: RawProofSubmission): number => {
+    if (unit === "hours") {
+      if (typeof s.amountHours !== "number" || !Number.isFinite(s.amountHours) || s.amountHours < 0) {
+        throw new Error(`amountHours must be a finite nonnegative number for ${s.targetId}`);
+      }
+      return s.amountHours;
+    }
+    return useGrowth ? (s.growthPct as number) : s.amountUsd;
+  };
 
   const sorted = [...verified].sort((a, b) => {
     return metricOf(b) - metricOf(a) || a.targetId.localeCompare(b.targetId, "en");
@@ -45,7 +83,8 @@ export function buildPublicProofStandings(submissions: readonly RawProofSubmissi
     return {
       targetId: item.targetId,
       cycleYear: item.cycleYear,
-      displayRange: formatProofRangeUsd(item.amountUsd),
+      ...(options.unit ? { unit: options.unit } : {}),
+      displayRange: unit === "hours" ? formatProofRangeHours(item.amountHours ?? 0) : formatProofRangeUsd(item.amountUsd),
       growthPct: item.growthPct,
       proofPercentile: percentile,
       verified: true,
@@ -95,7 +134,12 @@ export function runBossPhantomLedger(
       findings.push(`Unverified Proof standing exposed for ${row.targetId}.`);
     }
     const rawKeys = Object.keys(row);
-    if (rawKeys.includes("privateNotes") || rawKeys.includes("amountUsd")) {
+    if (
+      rawKeys.includes("privateNotes") ||
+      rawKeys.includes("amountUsd") ||
+      rawKeys.includes("amountHours") ||
+      rawKeys.includes("proofBreakdown")
+    ) {
       findings.push(`Public standing for ${row.targetId} exposed restricted key.`);
     }
     const stringValues = Object.values(row).filter((v): v is string => typeof v === "string");

@@ -135,6 +135,23 @@ export function runValidatorSelfTest(): void {
   };
   validateConfig(validConfig);
 
+  const mentorConfig: LeaderboardConfig = {
+    ...validConfig,
+    slug: "mentors",
+    communityName: "Colorado Mentor Leaderboard",
+    topic: "mentors",
+    keeperName: "Mentorus",
+    proof: {
+      metricName: "Past-Year Verified Time Mentored (Hours)",
+      unit: "hours",
+      rollingYears: 1,
+      intakeMonth: "March",
+      revealMonth: "April",
+      rawPurgeDays: 90,
+    },
+  };
+  validateConfig(mentorConfig);
+
   const badWeightConfig: LeaderboardConfig = {
     ...validConfig,
     karma: {
