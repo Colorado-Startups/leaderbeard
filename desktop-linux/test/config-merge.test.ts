@@ -103,7 +103,7 @@ test("merges JSON, TOML, and YAML configs non-destructively and idempotently", (
   });
   assert.ok(yamlMerged.mergedContent.includes("GOOSE_MODEL: gpt-5"));
   assert.ok(yamlMerged.mergedContent.includes("  sibling:"));
-  assert.ok(yamlMerged.mergedContent.includes("uri: https://coloradostartups.org/mcp/leaderbeard"));
+  assert.ok(yamlMerged.mergedContent.includes('uri: "https://coloradostartups.org/mcp/leaderbeard"'));
   assert.equal(yamlMerged.mergedContent.match(/  leaderbeard:/g)?.length, 1);
 });
 

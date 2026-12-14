@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { AI_SURFACE_IDS } from "../../mcp/surfaces.ts";
 import { runBossPhantomLedger } from "../../src/proof.ts";
 import type { RawProofSubmission } from "../../src/types.ts";
 import { validateDirectoryEntities } from "../../src/validator.ts";
@@ -793,7 +794,7 @@ test("/forge serves light-only Forge Setup UI and /mcp serves dual-spec live D1 
   };
   assert.equal(getMcpJson.protocolVersion, "2026-07-28");
   assert.deepEqual(getMcpJson.supportedVersions, ["2026-07-28", "2025-06-18"]);
-  assert.equal(getMcpJson.surfacesCount, 13);
+  assert.equal(getMcpJson.surfacesCount, AI_SURFACE_IDS.length);
   assert.equal(getMcpJson.tools.length, 6);
 
   // 5. POST /mcp server/discover (2026-07-28)

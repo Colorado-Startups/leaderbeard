@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
+import { AI_SURFACE_IDS } from "../../mcp/surfaces.ts";
 import { buildForgeAssetsContent } from "../../scripts/build-forge-assets.ts";
 import {
   approveAnvilSeal,
@@ -108,7 +109,7 @@ test("3 Real Audit Boss Battles defeat cleanly and catch real faults, then Anvil
   assert.equal(state.bosses.phantomLedger?.defeated, true);
   assert.equal(state.bosses.brigaderSwarm?.defeated, true);
   assert.equal(state.bosses.towerOfBabel?.defeated, true);
-  assert.equal(state.bosses.towerOfBabel?.checkedSurfaces.length, 13);
+  assert.equal(state.bosses.towerOfBabel?.checkedSurfaces.length, AI_SURFACE_IDS.length);
 
   // Fault injection must cause each boss to detect the real violation
   const b1Fault = runBossBattle(toggleBossFault(state, "phantomLedger"), "phantom-ledger");
@@ -142,7 +143,7 @@ test("3 Real Audit Boss Battles defeat cleanly and catch real faults, then Anvil
   assert.equal(computeProgressPercent(sealed.state), 100);
 
   const exported = exportForgeBundle(sealed.state);
-  assert.equal(exported.surfaces.length, 13);
+  assert.equal(exported.surfaces.length, AI_SURFACE_IDS.length);
   assert.equal(exported.synergy.multiplier, 3.0);
 });
 

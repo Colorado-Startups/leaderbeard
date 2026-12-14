@@ -2,8 +2,8 @@
 // Pure TypeScript 13-surface AI Desktop config path resolver and non-destructive merger.
 // Zero Node builtins so browser/Tauri UI and Node tests share identical merge semantics.
 
+import { getClient, type RemoteConfigKind } from "@colorado-startups/character-kit/registry";
 import {
-  AI_SURFACE_IDS,
   buildSurfaceConfig,
   DEFAULT_MCP_URL,
   validateSafeMcpEndpoint,
@@ -34,40 +34,37 @@ export function assertValidServerName(serverName: string): string {
   return serverName;
 }
 
+const LINUX_PATH_OVERRIDES: Readonly<Record<string, string>> = {
+  claude: "~/.config/Claude/claude_desktop_config.json",
+  "github-copilot": "~/.config/Code/User/mcp.json",
+  "m365-copilot": "~/.config/leaderbeard/m365-ai-plugin.json",
+};
+
+const CONTAINER_KEY_BY_KIND: Readonly<Record<RemoteConfigKind, string>> = {
+  mcpServers: "mcpServers",
+  windsurfServerUrl: "mcpServers",
+  zedContextServers: "context_servers",
+  opencodeMcp: "mcp",
+  vscodeServers: "servers",
+  tomlMcpServers: "mcpServers",
+  gooseYaml: "mcpServers",
+};
+
 export function isValidAiSurfaceId(raw: string): raw is AiSurfaceId {
-  return (AI_SURFACE_IDS as readonly string[]).includes(raw);
+  return getClient(raw) !== null;
 }
 
 /** Returns the default Linux config path (with ~ prefix when home-scoped). */
 export function getLinuxDefaultConfigPath(surface: AiSurfaceId): string {
-  switch (surface) {
-    case "chatgpt":
-      return "~/.codex/config.toml";
-    case "claude":
-      return "~/.config/Claude/claude_desktop_config.json";
-    case "copilot":
-      return "~/.config/Code/User/mcp.json";
-    case "m365-copilot":
-      return "~/.config/leaderbeard/m365-ai-plugin.json";
-    case "grok-build":
-      return "~/.grok/mcp.json";
-    case "devin":
-      return "~/.devin/mcp.json";
-    case "opencode":
-      return "~/.config/opencode/opencode.json";
-    case "lm-studio":
-      return "~/.lmstudio/mcp.json";
-    case "antigravity":
-      return "~/.gemini/antigravity/mcp_config.json";
-    case "gemini":
-      return "~/.gemini/settings.json";
-    case "anythingllm":
-      return "~/.config/anythingllm-desktop/storage/plugins/anythingllm_mcp_servers.json";
-    case "goose":
-      return "~/.config/goose/config.yaml";
-    case "zed":
-      return "~/.config/zed/settings.json";
+  const client = getClient(surface);
+  if (!client) {
+    throw new Error(`Unknown AI Desktop surface: ${surface}`);
   }
+  const override = LINUX_PATH_OVERRIDES[client.id];
+  if (override) {
+    return override;
+  }
+  return client.configPath.startsWith("~/") ? client.configPath : `~/${client.configPath}`;
 }
 
 /** Expands a ~ home path against homeDir and rejects relative or .. traversal paths. */
@@ -131,20 +128,11 @@ function mergeJsonSurface(
     baseObj = { ...parsed };
   }
 
-  const containerKey =
-    surface === "copilot"
-      ? "servers"
-      : surface === "opencode"
-        ? "mcp"
-        : surface === "zed"
-          ? "context_servers"
-          : surface === "m365-copilot"
-            ? null
-            : "mcpServers";
-
-  if (containerKey === null) {
-    return `${JSON.stringify({ ...baseObj, ...snippetParsed }, null, 2)}\n`;
+  const client = getClient(surface);
+  if (!client) {
+    throw new Error(`Unknown AI Desktop surface: ${surface}`);
   }
+  const containerKey = CONTAINER_KEY_BY_KIND[client.remoteConfigKind];
 
   const existingContainerRaw = baseObj[containerKey];
   if (existingContainerRaw !== undefined && !isPlainRecord(existingContainerRaw)) {

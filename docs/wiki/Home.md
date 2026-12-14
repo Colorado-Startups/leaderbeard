@@ -8,7 +8,7 @@ flowchart LR
   OSS --> C2["investor-leaderboard (Venturus)"]
   OSS --> C3["sponsor-leaderboard (Sponsorus)"]
   OSS --> C4["mentor-leaderboard (Mentorus)"]
-  OSS --> AI["13+ Verified AI Desktops (/mcp/leaderbeard)"]
+  OSS --> AI["14 Verified AI Desktops (/mcp/leaderbeard)"]
   OSS --> LIN["Free Linux Desktop App (.deb / AppImage)"]
 ```
 

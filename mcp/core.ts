@@ -3,6 +3,12 @@
 // 6 read-only leaderboard tools, and Boss 3 Tower of Babel probe verifier.
 // Zero Node builtins or import.meta.url so Cloudflare Workers and Node stdio share one module.
 
+import {
+  DUAL_SPEC_PROTOCOL_VERSIONS,
+  LATEST_PROTOCOL_VERSION,
+  LEGACY_PROTOCOL_VERSION,
+  SUPPORTED_PROTOCOL_VERSIONS as KIT_SUPPORTED_PROTOCOL_VERSIONS,
+} from "@colorado-startups/character-kit/worker";
 import { aggregateCommunityKarma, classifyQuadrant, computeSynergyMultiplier } from "../src/scoring.ts";
 import {
   DEFAULT_BAYESIAN_M,
@@ -35,14 +41,15 @@ export const DISCLOSURE =
 
 export const REGISTRY_NAMESPACE = "io.github.Colorado-Startups/leaderbeard" as const;
 
-export const SUPPORTED_PROTOCOL_VERSIONS = ["2026-07-28", "2025-06-18"] as const;
-export const COMPATIBLE_PROTOCOL_VERSIONS = [
-  ...SUPPORTED_PROTOCOL_VERSIONS,
-  "2025-11-25",
-  "2025-03-26",
-  "2024-11-05",
-] as const;
-export type ProtocolVersion = (typeof COMPATIBLE_PROTOCOL_VERSIONS)[number];
+export const SUPPORTED_PROTOCOL_VERSIONS = [LATEST_PROTOCOL_VERSION, LEGACY_PROTOCOL_VERSION] as const;
+export const COMPATIBLE_PROTOCOL_VERSIONS = Object.freeze([
+  ...new Set([
+    ...SUPPORTED_PROTOCOL_VERSIONS,
+    ...KIT_SUPPORTED_PROTOCOL_VERSIONS,
+    ...DUAL_SPEC_PROTOCOL_VERSIONS,
+  ]),
+]);
+export type ProtocolVersion = string;
 
 export const TOOL_NAMES = [
   "search_directory",
@@ -430,7 +437,7 @@ function assertOptionalString(raw: unknown, fieldName: string): string | undefin
 }
 
 export function negotiateProtocolVersion(requested?: unknown): ProtocolVersion {
-  return isProtocolVersion(requested) ? requested : SUPPORTED_PROTOCOL_VERSIONS[0];
+  return isProtocolVersion(requested) ? requested : LATEST_PROTOCOL_VERSION;
 }
 
 /** Extracts MCP 2026-07-28 per-request version metadata from HTTP header, params, or _meta. */
@@ -484,7 +491,7 @@ export function extractRequestProtocolMetadata(
 
   return {
     requestedVersion: null,
-    resolvedVersion: SUPPORTED_PROTOCOL_VERSIONS[0],
+    resolvedVersion: LATEST_PROTOCOL_VERSION,
     supported: true,
     source: "default",
   };
@@ -841,7 +848,7 @@ export function createLeaderbeardCore(dataset: LeaderbeardDataset = DEFAULT_LEAD
 
       if (raw.method === "server/discover") {
         // MCP 2026-07-28 stateless server discovery + per-request version metadata.
-        const discoverVersion = protoMeta.source === "default" ? "2026-07-28" : protoMeta.resolvedVersion;
+        const discoverVersion = protoMeta.source === "default" ? LATEST_PROTOCOL_VERSION : protoMeta.resolvedVersion;
         result = {
           resultType: "complete",
           protocolVersion: discoverVersion,
@@ -950,9 +957,9 @@ export function runBossTowerOfBabel(
       jsonrpc: "2.0",
       id: 1,
       method: "server/discover",
-      params: { _meta: { protocolVersion: "2026-07-28" } },
+      params: { _meta: { protocolVersion: LATEST_PROTOCOL_VERSION } },
     },
-    { protocolVersion: "2026-07-28" },
+    { protocolVersion: LATEST_PROTOCOL_VERSION },
   ) as JsonRpcResponse | null;
 
   const discoverResult = isRecord(discoverReply?.result) ? discoverReply.result : null;
@@ -962,21 +969,23 @@ export function runBossTowerOfBabel(
       : [];
   if (
     !discoverResult ||
-    discoverResult.protocolVersion !== "2026-07-28" ||
-    !supportedVersions.includes("2026-07-28")
+    discoverResult.protocolVersion !== LATEST_PROTOCOL_VERSION ||
+    !supportedVersions.includes(LATEST_PROTOCOL_VERSION)
   ) {
-    findings.push("MCP 2026-07-28 server/discover did not advertise protocolVersion 2026-07-28 in supportedVersions.");
+    findings.push(
+      `MCP ${LATEST_PROTOCOL_VERSION} server/discover did not advertise protocolVersion ${LATEST_PROTOCOL_VERSION} in supportedVersions.`,
+    );
   } else {
-    checkedProtocols.push("2026-07-28");
+    checkedProtocols.push(LATEST_PROTOCOL_VERSION);
   }
 
   const discoverMeta = discoverResult && isRecord(discoverResult._meta) ? discoverResult._meta : null;
   if (
     !discoverMeta ||
-    discoverMeta.protocolVersion !== "2026-07-28" ||
+    discoverMeta.protocolVersion !== LATEST_PROTOCOL_VERSION ||
     !isRecord(discoverMeta["io.modelcontextprotocol/serverInfo"])
   ) {
-    findings.push("MCP 2026-07-28 server/discover missing per-request _meta version or serverInfo.");
+    findings.push(`MCP ${LATEST_PROTOCOL_VERSION} server/discover missing per-request _meta version or serverInfo.`);
   }
 
   // 2. Probe MCP 2025-06-18 initialize handshake.
@@ -984,14 +993,14 @@ export function runBossTowerOfBabel(
     jsonrpc: "2.0",
     id: 2,
     method: "initialize",
-    params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "boss-3-probe", version: "1.0.0" } },
+    params: { protocolVersion: LEGACY_PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: "boss-3-probe", version: "1.0.0" } },
   }) as JsonRpcResponse | null;
 
   const initResult = isRecord(initReply?.result) ? initReply.result : null;
-  if (!initResult || initResult.protocolVersion !== "2025-06-18") {
-    findings.push("MCP 2025-06-18 initialize did not negotiate 2025-06-18.");
+  if (!initResult || initResult.protocolVersion !== LEGACY_PROTOCOL_VERSION) {
+    findings.push(`MCP ${LEGACY_PROTOCOL_VERSION} initialize did not negotiate ${LEGACY_PROTOCOL_VERSION}.`);
   } else {
-    checkedProtocols.push("2025-06-18");
+    checkedProtocols.push(LEGACY_PROTOCOL_VERSION);
   }
 
   // 3. Probe tools/list and verify all 6 read-only tools are registered.

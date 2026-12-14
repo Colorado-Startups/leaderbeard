@@ -7,7 +7,22 @@ import { dirname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
+const KIT_BASE = "node_modules/@colorado-startups/character-kit";
+
+const PACKAGE_ALIASES: Readonly<Record<string, string>> = {
+  "@colorado-startups/character-kit/registry": `${KIT_BASE}/registry/index.mjs`,
+  "@colorado-startups/character-kit/worker": `${KIT_BASE}/packages/worker/index.mjs`,
+};
+
 const BROWSER_MODULES: readonly string[] = [
+  `${KIT_BASE}/registry/ai-clients.json`,
+  `${KIT_BASE}/registry/index.mjs`,
+  `${KIT_BASE}/packages/worker/headers.mjs`,
+  `${KIT_BASE}/packages/worker/gates.mjs`,
+  `${KIT_BASE}/packages/worker/auth.mjs`,
+  `${KIT_BASE}/packages/worker/mcp.mjs`,
+  `${KIT_BASE}/packages/worker/server-card.mjs`,
+  `${KIT_BASE}/packages/worker/index.mjs`,
   "src/types.ts",
   "src/tiers.ts",
   "src/scoring.ts",
@@ -18,12 +33,17 @@ const BROWSER_MODULES: readonly string[] = [
   "ui/src/forge-ui.ts",
 ];
 
-function transpileToCjs(sourceText: string, filePath: string): string {
+function transpileModuleToCjs(sourceText: string, filePath: string): string {
+  if (filePath.endsWith(".json")) {
+    return `module.exports = ${JSON.stringify(JSON.parse(sourceText))};`;
+  }
+  const isMjs = filePath.endsWith(".mjs");
   const res = ts.transpileModule(sourceText, {
-    fileName: filePath,
+    fileName: isMjs ? filePath.replace(/\.mjs$/, ".js") : filePath,
     compilerOptions: {
       target: ts.ScriptTarget.ES2023,
       module: ts.ModuleKind.CommonJS,
+      allowJs: isMjs,
       esModuleInterop: true,
       strict: true,
       removeComments: true,
@@ -32,21 +52,26 @@ function transpileToCjs(sourceText: string, filePath: string): string {
   return res.outputText;
 }
 
-export function buildForgeAssetsContent(repoRoot: string): string {
-  const cssText = readFileSync(join(repoRoot, "ui/styles.css"), "utf8").trim();
-
-  const moduleEntries = BROWSER_MODULES.map((modId) => {
+/** Bundles a static module graph into a self-contained browser CommonJS IIFE. */
+export function bundleModulesToIife(
+  repoRoot: string,
+  moduleIds: readonly string[],
+  bootstrapLines: readonly string[],
+  missingLabel = "browser",
+): string {
+  const moduleEntries = moduleIds.map((modId) => {
     const absPath = join(repoRoot, modId);
     const source = readFileSync(absPath, "utf8");
-    const cjs = transpileToCjs(source, modId);
+    const cjs = transpileModuleToCjs(source, modId);
     return `${JSON.stringify(modId)}: function(require, module, exports) {\n${cjs}\n}`;
   });
 
-  const clientJs = [
+  return [
     "(function(){",
     "  var __factories = {",
     moduleEntries.map((entry) => `    ${entry}`).join(",\n"),
     "  };",
+    `  var __aliases = ${JSON.stringify(PACKAGE_ALIASES)};`,
     "  var __cache = {};",
     "  function __resolve(fromId, spec) {",
     "    var parts = fromId.split('/');",
@@ -61,23 +86,36 @@ export function buildForgeAssetsContent(repoRoot: string): string {
     "    return parts.join('/');",
     "  }",
     "  function __require(fromId, spec) {",
-    "    var target = spec.charAt(0) === '.' ? __resolve(fromId, spec) : spec;",
+    "    var target = spec.charAt(0) === '.' ? __resolve(fromId, spec) : (__aliases[spec] || spec);",
     "    if (__cache[target]) return __cache[target].exports;",
     "    var factory = __factories[target];",
-    "    if (!factory) throw new Error('Missing browser module: ' + target);",
+    `    if (!factory) throw new Error('Missing ${missingLabel} module: ' + target);`,
     "    var mod = { exports: {} };",
     "    __cache[target] = mod;",
     "    factory(function(dep) { return __require(target, dep); }, mod, mod.exports);",
     "    return mod.exports;",
     "  }",
-    "  var model = __require('ui/index.html', './src/forge-model.ts');",
-    "  var ui = __require('ui/index.html', './src/forge-ui.ts');",
-    "  var root = document.getElementById('forge-root');",
-    "  if (root) {",
-    "    ui.mountForgeApp(root, model.createInitialForgeState('startups'));",
-    "  }",
+    ...bootstrapLines.map((line) => `  ${line}`),
     "})();",
   ].join("\n");
+}
+
+export function buildForgeAssetsContent(repoRoot: string): string {
+  const cssText = readFileSync(join(repoRoot, "ui/styles.css"), "utf8").trim();
+
+  const clientJs = bundleModulesToIife(
+    repoRoot,
+    BROWSER_MODULES,
+    [
+      "var model = __require('ui/index.html', './src/forge-model.ts');",
+      "var ui = __require('ui/index.html', './src/forge-ui.ts');",
+      "var root = document.getElementById('forge-root');",
+      "if (root) {",
+      "  ui.mountForgeApp(root, model.createInitialForgeState('startups'));",
+      "}",
+    ],
+    "browser",
+  );
 
   if (clientJs.includes("</script")) {
     throw new Error("Generated browser script must never contain a closing script tag.");

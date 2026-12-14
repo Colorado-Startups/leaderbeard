@@ -3,7 +3,7 @@
 [![Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-005DE0.svg)](LICENSE)
 [![Stack](https://img.shields.io/badge/Stack-GitHub%20%2B%20Cloudflare%20%2B%20MCP-001970.svg)](blueprints/leaderbeard.yaml)
 
-Leaderbeard is an AI agent and open-source leaderboard engine run by Colorado Startups. Communities launch a verified A-to-Z Directory, an annual past-year Proof (`$` or `#` hours) ranking, and an always-on Community Karma rating board on GitHub, `$0` Cloudflare Edge, and 13+ AI Desktops in under `10` minutes.
+Leaderbeard is an AI agent and open-source leaderboard engine run by Colorado Startups. Communities launch a verified A-to-Z Directory, an annual past-year Proof (`$` or `#` hours) ranking, and an always-on Community Karma rating board on GitHub, `$0` Cloudflare Edge, and `14` AI Desktops in under `10` minutes.
 
 ## Architecture
 
@@ -11,8 +11,8 @@ Leaderbeard is an AI agent and open-source leaderboard engine run by Colorado St
 flowchart LR
   OSS["1. Leaderbeard Engine (100% TypeScript)"] --> GH["2. GitHub Repo + YAML Directory + CI"]
   OSS --> CF["3. $0 Cloudflare Worker + D1 + R2 + Turnstile"]
-  CF --> MCP["4. Dual-Spec /mcp (2026-07-28 + 2025-06-18)"]
-  MCP --> AI["5. 13+ AI Desktops + Linux Desktop App ($0)"]
+  CF --> MCP["4. Dual-Spec /mcp (@colorado-startups/character-kit)"]
+  MCP --> AI["5. 14 AI Desktops + Linux Desktop App ($0)"]
 ```
 
 ## Dual-Pillar Scoring System

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Pure SSR + browser-hydrated renderer and interactive controller for Leaderbeard Forge of Standings.
 
-import { buildAllSurfaceConfigs } from "../../mcp/surfaces.ts";
+import { AI_SURFACE_IDS, buildAllSurfaceConfigs } from "../../mcp/surfaces.ts";
 import type { QuadrantId } from "../../src/types.ts";
 import {
   allBossesDefeated,
@@ -495,7 +495,7 @@ function renderQuestQ5(state: ForgeState): string {
       <div class="quest-header">
         <div>
           <h2>${state.hud.hideGameHud ? "5. Dual-Spec MCP & AI Desktop Configs" : "Q5: Pair 13+ AI Desktops (2026-07-28 + 2025-06-18)"}</h2>
-          <p>Generates client snippets for all 13 AI Desktops over HTTPS while automatically blocking .cn and PRC-hosted domains.</p>
+          <p>Generates client snippets for all ${surfaces.length} AI Desktops over HTTPS while automatically blocking .cn and PRC-hosted domains.</p>
         </div>
         <span class="tag">${surfaces.length} Surfaces</span>
       </div>
@@ -561,10 +561,10 @@ function renderQuestBosses(state: ForgeState): string {
       id: "tower-of-babel" as const,
       faultKey: "towerOfBabel" as keyof BossFaultFlags,
       title: state.hud.hideGameHud ? "Audit 3: Dual-Spec MCP Probe" : "Boss 3: Tower of Babel",
-      summary: "Probes 2026-07-28 server/discover, 2025-06-18 initialize, 6 tools, 13 surfaces, and .cn host blocking.",
+      summary: `Probes 2026-07-28 server/discover, 2025-06-18 initialize, 6 tools, ${AI_SURFACE_IDS.length} surfaces, and .cn host blocking.`,
       result: b3,
       extra: b3
-        ? `<div class="muted">Protocols: ${escapeHtml(b3.checkedProtocols.join(", ") || "none")} | Tools: ${b3.checkedTools.length}/6 | Surfaces: ${b3.checkedSurfaces.length}/13</div>`
+        ? `<div class="muted">Protocols: ${escapeHtml(b3.checkedProtocols.join(", ") || "none")} | Tools: ${b3.checkedTools.length}/6 | Surfaces: ${b3.checkedSurfaces.length}/${AI_SURFACE_IDS.length}</div>`
         : "",
     },
   ]
@@ -594,7 +594,7 @@ function renderQuestBosses(state: ForgeState): string {
     exportSection = `
       <div class="subcard" style="margin-top: 16px;">
         <div class="ok-banner">Anvil Seal Stamped (${escapeHtml(state.anvil.sealCode ?? "")}) at ${escapeHtml(state.anvil.sealedAtIso ?? "")}.</div>
-        <p class="muted" style="margin-top: 8px;">Sanitized configuration and 13-surface MCP export ready. Zero remote writes occurred automatically.</p>
+        <p class="muted" style="margin-top: 8px;">Sanitized configuration and ${AI_SURFACE_IDS.length}-surface MCP export ready. Zero remote writes occurred automatically.</p>
         <div class="btn-row">
           <button type="button" class="btn btn-primary" data-action="copy-export">Copy Sealed Bundle JSON</button>
           <span class="muted" data-region="copy-status"></span>
