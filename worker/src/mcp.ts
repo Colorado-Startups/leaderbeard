@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Cloudflare Worker bridge for dual-spec MCP (2026-07-28 server/discover + 2025-06-18 initialize)
-// and RFC 9728 OAuth Protected Resource Metadata over public D1 directory projections.
+// over public D1 directory projections.
 
 import {
   DEFAULT_LEADERBEARD_DATASET,
   DISCLOSURE,
-  buildProtectedResourceMetadata,
   buildProtocolResponseHeaders,
   createLeaderbeardCore,
   extractRequestProtocolMetadata,
@@ -26,7 +25,7 @@ const MCP_CORS_HEADERS: Readonly<Record<string, string>> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Accept, MCP-Protocol-Version, Authorization",
-  "Access-Control-Expose-Headers": "MCP-Protocol-Version, X-Leaderbeard-Disclosure, WWW-Authenticate",
+  "Access-Control-Expose-Headers": "MCP-Protocol-Version, X-Leaderbeard-Disclosure",
 };
 
 const SECURITY_HEADERS: Readonly<Record<string, string>> = {
@@ -70,26 +69,6 @@ function toSlug(raw: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
   return cleaned || "leaderbeard-demo";
-}
-
-function resolveSafeSiteUrl(requestUrl: string, env: WorkerEnv): string {
-  const reqUrl = new URL(requestUrl);
-  if (reqUrl.protocol === "https:") {
-    try {
-      return validateSafeMcpEndpoint(reqUrl.origin).origin;
-    } catch {
-      // fall through
-    }
-  }
-  const configured = (env.SITE_URL ?? "").trim().replace(/\/+$/, "");
-  if (configured) {
-    try {
-      return validateSafeMcpEndpoint(configured).origin;
-    } catch {
-      // fall through
-    }
-  }
-  return "https://coloradostartups.org";
 }
 
 export function resolveSafeMcpEndpointUrl(requestUrl: string, env: WorkerEnv): string {
@@ -182,40 +161,6 @@ async function loadPublicDatasetFromD1(
     ratingRows,
     endpointUrl,
   };
-}
-
-export function handleProtectedResourceMetadataRequest(request: Request, env: WorkerEnv): Response {
-  if (request.method === "OPTIONS") {
-    return new Response(null, {
-      status: 204,
-      headers: { ...SECURITY_HEADERS, ...MCP_CORS_HEADERS },
-    });
-  }
-  if (request.method !== "GET") {
-    return Response.json(
-      { ok: false, error: "Method not allowed." },
-      { status: 405, headers: { ...SECURITY_HEADERS, ...MCP_CORS_HEADERS, "Cache-Control": "no-store" } },
-    );
-  }
-
-  const endpointUrl = resolveSafeMcpEndpointUrl(request.url, env);
-  const authServer = resolveSafeSiteUrl(request.url, env);
-  const metadata = buildProtectedResourceMetadata({
-    resourceUrl: endpointUrl,
-    authorizationServers: [authServer],
-    documentationUrl: "https://github.com/Colorado-Startups/leaderbeard",
-  });
-
-  return Response.json(metadata, {
-    status: 200,
-    headers: {
-      ...SECURITY_HEADERS,
-      ...MCP_CORS_HEADERS,
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "public, max-age=300",
-      "X-Leaderbeard-Disclosure": DISCLOSURE,
-    },
-  });
 }
 
 function bestAcceptQuality(acceptHeader: string, targetType: string): number {

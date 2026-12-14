@@ -494,7 +494,7 @@ function renderQuestQ5(state: ForgeState): string {
     <section class="quest-panel" id="quest-q5">
       <div class="quest-header">
         <div>
-          <h2>${state.hud.hideGameHud ? "5. Dual-Spec MCP & AI Desktop Configs" : "Q5: Pair 13+ AI Desktops (2026-07-28 + 2025-06-18 + RFC 9728)"}</h2>
+          <h2>${state.hud.hideGameHud ? "5. Dual-Spec MCP & AI Desktop Configs" : "Q5: Pair 13+ AI Desktops (2026-07-28 + 2025-06-18)"}</h2>
           <p>Generates client snippets for all 13 AI Desktops over HTTPS while automatically blocking .cn and PRC-hosted domains.</p>
         </div>
         <span class="tag">${surfaces.length} Surfaces</span>
@@ -561,7 +561,7 @@ function renderQuestBosses(state: ForgeState): string {
       id: "tower-of-babel" as const,
       faultKey: "towerOfBabel" as keyof BossFaultFlags,
       title: state.hud.hideGameHud ? "Audit 3: Dual-Spec MCP Probe" : "Boss 3: Tower of Babel",
-      summary: "Probes 2026-07-28 server/discover, 2025-06-18 initialize, 6 tools, RFC 9728, 13 surfaces, and .cn host blocking.",
+      summary: "Probes 2026-07-28 server/discover, 2025-06-18 initialize, 6 tools, 13 surfaces, and .cn host blocking.",
       result: b3,
       extra: b3
         ? `<div class="muted">Protocols: ${escapeHtml(b3.checkedProtocols.join(", ") || "none")} | Tools: ${b3.checkedTools.length}/6 | Surfaces: ${b3.checkedSurfaces.length}/13</div>`
@@ -733,7 +733,7 @@ export function renderForgeMarkup(state: ForgeState): string {
 
       <footer class="forge-footer">
         <span>${escapeHtml(DISCLOSURE)}</span>
-        <span> | <a href="/">Live Leaderboard</a> | <a href="/mcp">MCP Endpoint</a> | <a href="/.well-known/oauth-protected-resource">RFC 9728 Metadata</a></span>
+        <span> | <a href="/">Live Leaderboard</a> | <a href="/mcp">MCP Endpoint</a></span>
       </footer>
     </div>`;
 }

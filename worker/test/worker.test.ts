@@ -745,7 +745,7 @@ test("scheduled cron purges raw proof_submissions past 90d while preserving publ
   assert.ok(r2Objects.has("snapshots/latest-directory.json"));
 });
 
-test("/forge serves light-only Forge Setup UI and /mcp + RFC 9728 serve dual-spec live D1 data with zero leaks", async () => {
+test("/forge serves light-only Forge Setup UI and /mcp serves dual-spec live D1 data with zero leaks", async () => {
   const { env, handler } = setupTestHarness();
   await recomputeAggregates(env.DB, buildWorkerKarmaConfig(env), "2026-12-11T12:00:00.000Z");
 
@@ -769,22 +769,12 @@ test("/forge serves light-only Forge Setup UI and /mcp + RFC 9728 serve dual-spe
   const forgeJs = await forgeJsRes.text();
   assert.ok(forgeJs.includes("mountForgeApp"));
 
-  // 2. /.well-known/oauth-protected-resource (RFC 9728)
-  const prmRes = await handler.fetch(
-    new Request("https://leaderbeard.example/.well-known/oauth-protected-resource"),
-    env,
-  );
-  assert.equal(prmRes.status, 200);
-  const prm = (await prmRes.json()) as {
-    resource: string;
-    authorization_servers: string[];
-    bearer_methods_supported: string[];
-    scopes_supported: string[];
-  };
-  assert.equal(prm.resource, "https://leaderbeard.example/mcp");
-  assert.deepEqual(prm.bearer_methods_supported, ["header"]);
-  assert.deepEqual(prm.scopes_supported, ["mcp:read"]);
-  assert.ok(prm.authorization_servers.includes("https://leaderbeard.example"));
+  // 2. Bare OAuth protected resource metadata paths are not exposed on public read-only /mcp (404)
+  const bareMetadataPath = ["/.well-known/", "oauth", "-protected-resource"].join("");
+  for (const path of [bareMetadataPath, `${bareMetadataPath}/mcp`]) {
+    const prmRes = await handler.fetch(new Request(`https://leaderbeard.example${path}`), env);
+    assert.equal(prmRes.status, 404, `Expected 404 for ${path}`);
+  }
 
   // 3. OPTIONS /mcp CORS preflight
   const optRes = await handler.fetch(new Request("https://leaderbeard.example/mcp", { method: "OPTIONS" }), env);
