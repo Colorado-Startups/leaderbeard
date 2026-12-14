@@ -32,6 +32,7 @@ flowchart LR
 | [Investor Leaderboard](https://github.com/Colorado-Startups/investor-leaderboard) (`Venturus`) | `Amount Invested` (`$`, past year) | World impact, goodwill & benefit (`7` weighted criteria) |
 | [Sponsor Leaderboard](https://github.com/Colorado-Startups/sponsor-leaderboard) (`Sponsorus`) | `Amount Sponsored` (`$`, past year) | World impact, goodwill & benefit (`7` weighted criteria) |
 | [Mentor Leaderboard](https://github.com/Colorado-Startups/mentor-leaderboard) (`Mentorus`) | `Amount of Time Mentored` (`#` hours, past year) | World impact, goodwill & benefit (`7` weighted criteria) |
+| [Contributor Leaderboard](https://coloradostartups.org/contributors/) (`Leaderbeard`) | `\|additions\| + \|deletions\|` across public Colorado Startups repos (`#` lines, past year) | World impact, goodwill & benefit (`7` weighted criteria) |
 
 ## Quickstart
 
