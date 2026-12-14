@@ -464,7 +464,7 @@ function renderQuestQ4(state: ForgeState): string {
         </div>
         <div class="kpi-box">
           <div class="label">R2 Public Snapshots</div>
-          <div class="value">Mondays 13:00 UTC</div>
+          <div class="value">Mondays 03:00 UTC</div>
         </div>
       </div>
       <div class="btn-row">
