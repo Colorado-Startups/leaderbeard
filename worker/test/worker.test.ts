@@ -699,11 +699,11 @@ test("scheduled cron purges raw proof_submissions past 90d while preserving publ
     );
   }
 
-  // Run weekly Monday cron and verify sanitized R2 snapshots exist.
+  // Run daily cron on a Monday (UTC day 1) and verify weekly R2 snapshots exist.
   await handler.scheduled(
     {
-      cron: "0 13 * * 1",
-      scheduledTime: Date.parse("2026-07-06T13:00:00.000Z"),
+      cron: "0 3 * * *",
+      scheduledTime: Date.parse("2026-07-06T03:00:00.000Z"),
       noRetry() {},
     },
     env,
