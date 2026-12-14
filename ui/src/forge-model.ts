@@ -97,7 +97,7 @@ export const QUEST_ORDER: readonly QuestMeta[] = [
   {
     id: "q5",
     shortLabel: "Q5",
-    title: "Q5: Pair 13+ AI Desktops",
+    title: `Q5: Pair ${AI_SURFACE_IDS.length} AI Desktops`,
     summary: "Generate dual-spec MCP configs while blocking .cn and PRC hosts.",
   },
   {

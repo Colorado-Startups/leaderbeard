@@ -3,7 +3,7 @@
   "version": "1.0.1",
   "license": "Apache-2.0",
   "type": "module",
-  "description": "Open-source dual-pillar (Proof $ + Community Karma) leaderboard engine, Forge of Standings setup game, 13-surface MCP, and Linux desktop app.",
+  "description": "Open-source dual-pillar (Proof $ + Community Karma) leaderboard engine, Forge of Standings setup game, 16-surface MCP, and Linux desktop app.",
   "engines": {
     "node": ">=24"
   },
@@ -19,5 +19,8 @@
   "devDependencies": {
     "@types/node": "^24.0.0",
     "typescript": "^5.8.3"
+  },
+  "dependencies": {
+    "@colorado-startups/character-kit": "^1.1.3"
   }
 }

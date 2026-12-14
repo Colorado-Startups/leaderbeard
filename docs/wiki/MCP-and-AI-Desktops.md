@@ -7,7 +7,7 @@ flowchart LR
   CORE --> PROD["coloradostartups.org/mcp/leaderbeard (6 Unified Tools)"]
   CORE --> HTTP["Community Template Worker /mcp (6 Tools)"]
   CORE --> STDIO["Local Stdio Server"]
-  CORE --> PACK["13-Surface Config Packager"]
+  CORE --> PACK["16-Surface Config Packager (@colorado-startups/character-kit/registry)"]
 ```
 
 ## Live Production Endpoint (`1.0.1`)
@@ -33,3 +33,10 @@ Endpoint: `https://coloradostartups.org/mcp/leaderbeard` (OIDC Registry `io.gith
 | `entity_profile` | Fetch first-party profile, quorum progress, and quadrant placement |
 | `quadrant_summary` | Aggregate counts across the four 2D Proof x Karma quadrants |
 | `export_blueprint` | Export sanitized config and per-client MCP snippets |
+
+## Shared `@colorado-startups/character-kit` Integration
+
+| Module | Source | Role |
+| --- | --- | --- |
+| Protocol Constants | `@colorado-startups/character-kit/worker` | Exports `DUAL_SPEC_PROTOCOL_VERSIONS`, `LATEST_PROTOCOL_VERSION`, `SUPPORTED_PROTOCOL_VERSIONS`, and `LEGACY_PROTOCOL_VERSION` for `mcp/core.ts` |
+| Client Registry | `@colorado-startups/character-kit/registry` | Exports `AI_CLIENTS` (`14` clients), `PRC_BLOCKED_DOMAINS`, and `renderClientRecipe`, extended with standalone `gemini`, `anythingllm`, and `m365-copilot` (`v2.4`) targets (`16` total) |

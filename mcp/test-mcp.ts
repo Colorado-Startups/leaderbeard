@@ -243,7 +243,8 @@ test("all 6 read-only tools work and preserve top-public and Proof privacy bound
   // 6. export_blueprint
   const bp = core.runTool("export_blueprint", {});
   assert.equal(bp.registryNamespace, REGISTRY_NAMESPACE);
-  assert.equal(bp.surfacesCount, 13);
+  assert.equal(bp.surfacesCount, AI_SURFACE_IDS.length);
+  assert.ok(AI_SURFACE_IDS.length >= 13);
 
   // URL normalization and TOML/YAML/JSON injection safety
   const normalizedBp = core.runTool("export_blueprint", {
@@ -251,19 +252,49 @@ test("all 6 read-only tools work and preserve top-public and Proof privacy bound
   });
   assert.equal(normalizedBp.endpointUrl, "https://coloradostartups.org/mcp/leaderbeard?ref=a%20b");
   const bpSurfaces = normalizedBp.surfaces as Array<{ id: string; content: string }>;
-  const codexToml = bpSurfaces.find((s) => s.id === "chatgpt")?.content ?? "";
+  const codexToml = bpSurfaces.find((s) => s.id === "openai")?.content ?? "";
   assert.equal(codexToml.includes("bearer_token_env_var"), false);
   assert.ok(codexToml.includes('url = "https://coloradostartups.org/mcp/leaderbeard?ref=a%20b"'));
 
-  const m365Manifest = JSON.parse(bpSurfaces.find((s) => s.id === "m365-copilot")?.content ?? "{}") as {
+  const m365Surface = bpSurfaces.find((s) => s.id === "m365-copilot");
+  assert.equal((m365Surface as { configPath?: string } | undefined)?.configPath, "appPackage/ai-plugin.json");
+  const m365Manifest = JSON.parse(m365Surface?.content ?? "{}") as {
     schema_version: string;
     description_for_human: string;
-    runtimes: Array<{ type: string; auth: { type: string } }>;
+    runtimes: Array<{ type: string; auth: { type: string }; spec: { url: string } }>;
   };
   assert.equal(m365Manifest.schema_version, "v2.4");
   assert.ok(m365Manifest.description_for_human.includes("Colorado Startups"));
   assert.equal(m365Manifest.runtimes[0]?.type, "RemoteMCPServer");
   assert.equal(m365Manifest.runtimes[0]?.auth.type, "None");
+  assert.equal(
+    m365Manifest.runtimes[0]?.spec.url,
+    "https://coloradostartups.org/mcp/leaderbeard?ref=a%20b",
+  );
+
+  const geminiSurface = bpSurfaces.find((s) => s.id === "gemini");
+  assert.equal((geminiSurface as { configPath?: string } | undefined)?.configPath, "~/.gemini/settings.json");
+  const geminiJson = JSON.parse(geminiSurface?.content ?? "{}") as {
+    mcpServers: { leaderbeard: { httpUrl: string } };
+  };
+  assert.equal(
+    geminiJson.mcpServers.leaderbeard.httpUrl,
+    "https://coloradostartups.org/mcp/leaderbeard?ref=a%20b",
+  );
+
+  const anythingSurface = bpSurfaces.find((s) => s.id === "anythingllm");
+  assert.equal(
+    (anythingSurface as { configPath?: string } | undefined)?.configPath,
+    "plugins/anythingllm_mcp_servers.json",
+  );
+  const anythingJson = JSON.parse(anythingSurface?.content ?? "{}") as {
+    mcpServers: { leaderbeard: { type: string; url: string } };
+  };
+  assert.equal(anythingJson.mcpServers.leaderbeard.type, "streamable");
+  assert.equal(
+    anythingJson.mcpServers.leaderbeard.url,
+    "https://coloradostartups.org/mcp/leaderbeard?ref=a%20b",
+  );
 
   assert.throws(
     () => core.runTool("export_blueprint", { endpointUrl: "https://evil.cn/mcp" }),
@@ -322,7 +353,7 @@ test("Boss 3 Tower of Babel verifier passes clean setup and catches tampered tar
   assert.equal(ok.defeated, true, `Unexpected findings: ${ok.findings.join("; ")}`);
   assert.deepEqual(ok.checkedProtocols, ["2026-07-28", "2025-06-18"]);
   assert.deepEqual(ok.checkedTools, [...TOOL_NAMES]);
-  assert.equal(ok.checkedSurfaces.length, 13);
+  assert.equal(ok.checkedSurfaces.length, AI_SURFACE_IDS.length);
 
   const badEndpoint = runBossTowerOfBabel(DEFAULT_LEADERBEARD_DATASET, {
     endpointUrl: "https://relay.example.cn/mcp",
@@ -341,7 +372,7 @@ test("13-surface packager emits all 13 AI Desktops and blocks .cn and PRC-hosted
   const tmpOut = mkdtempSync(join(tmpdir(), "leaderbeard-s3-"));
   try {
     const res = packagePlugins({ outDir: tmpOut });
-    assert.equal(res.surfacesCount, 13);
+    assert.equal(res.surfacesCount, AI_SURFACE_IDS.length);
     assert.equal(res.surfaces.length, AI_SURFACE_IDS.length);
     for (const surface of res.surfaces) {
       assert.equal(existsSync(join(tmpOut, surface.filename)), true, `missing ${surface.filename}`);
@@ -350,7 +381,7 @@ test("13-surface packager emits all 13 AI Desktops and blocks .cn and PRC-hosted
       surfacesCount: number;
       registryNamespace: string;
     };
-    assert.equal(manifest.surfacesCount, 13);
+    assert.equal(manifest.surfacesCount, AI_SURFACE_IDS.length);
     assert.equal(manifest.registryNamespace, REGISTRY_NAMESPACE);
   } finally {
     rmSync(tmpOut, { recursive: true, force: true });

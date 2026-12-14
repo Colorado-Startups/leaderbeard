@@ -167,18 +167,21 @@ mcp:
     - "2025-06-18"
   registry_namespace: "io.github.Colorado-Startups/leaderbeard"
   supported_surfaces:
-    - chatgpt
-    - claude
-    - copilot
-    - m365-copilot
-    - grok-build
     - devin
-    - opencode
-    - lm-studio
+    - claude
     - antigravity
+    - zed
+    - opencode
+    - goose
+    - ollama
+    - m365-copilot
+    - openai
+    - grok
+    - github-copilot
+    - cursor
+    - windsurf
+    - lmstudio
     - gemini
     - anythingllm
-    - goose
-    - zed
   blocked_domain_suffixes:
     - ".cn"

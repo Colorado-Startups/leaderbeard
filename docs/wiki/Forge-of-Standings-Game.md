@@ -4,7 +4,7 @@
 flowchart LR
   Q0["Q0: 20% Endowed Start"] --> Q1["Q1: Pick Blueprint"] --> Q2["Q2: Balatro Synergy Deck"] --> B1["Boss 1: Phantom Ledger"]
   B1 --> Q3["Q3: GitHub Vault"] --> Q4["Q4: Cloudflare Edge"] --> B2["Boss 2: Brigader Swarm"]
-  B2 --> Q5["Q5: Pair 13+ AI Desktops"] --> B3["Boss 3: Tower of Babel"]
+  B2 --> Q5["Q5: Pair 16 AI Desktops"] --> B3["Boss 3: Tower of Babel"]
 ```
 
 | Mechanic | Role | Guardrail |

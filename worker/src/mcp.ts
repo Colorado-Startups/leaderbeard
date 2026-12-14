@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Cloudflare Worker bridge for dual-spec MCP (2026-07-28 server/discover + 2025-06-18 initialize)
+// Cloudflare Worker bridge for dual-spec MCP (server/discover + initialize)
 // over public D1 directory projections.
 
+import { LATEST_PROTOCOL_VERSION } from "@colorado-startups/character-kit/worker";
 import {
   DEFAULT_LEADERBEARD_DATASET,
   DISCLOSURE,
@@ -289,7 +290,7 @@ export async function handleMcpRequest(
         headers: {
           ...SECURITY_HEADERS,
           ...MCP_CORS_HEADERS,
-          ...buildProtocolResponseHeaders("2026-07-28"),
+          ...buildProtocolResponseHeaders(LATEST_PROTOCOL_VERSION),
           "Cache-Control": "no-store",
         },
       },

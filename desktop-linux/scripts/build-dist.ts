@@ -6,28 +6,17 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
-import ts from "typescript";
-import { buildForgeAssetsContent } from "../../scripts/build-forge-assets.ts";
+import { buildForgeAssetsContent, bundleModulesToIife } from "../../scripts/build-forge-assets.ts";
+
+const KIT_BASE = "node_modules/@colorado-startups/character-kit";
 
 const BRIDGE_MODULES: readonly string[] = [
+  `${KIT_BASE}/registry/ai-clients.json`,
+  `${KIT_BASE}/registry/index.mjs`,
   "mcp/surfaces.ts",
   "desktop-linux/src/config-merge.ts",
   "desktop-linux/src/desktop-bridge.ts",
 ];
-
-function transpileToCjs(sourceText: string, filePath: string): string {
-  const res = ts.transpileModule(sourceText, {
-    fileName: filePath,
-    compilerOptions: {
-      target: ts.ScriptTarget.ES2023,
-      module: ts.ModuleKind.CommonJS,
-      esModuleInterop: true,
-      strict: true,
-      removeComments: true,
-    },
-  });
-  return res.outputText;
-}
 
 function extractExportedJsonString(source: string, constName: string): string {
   const rx = new RegExp(`export const ${constName}: string = (".*");`);
@@ -39,44 +28,12 @@ function extractExportedJsonString(source: string, constName: string): string {
 }
 
 function buildBridgeBundleJs(repoRoot: string): string {
-  const moduleEntries = BRIDGE_MODULES.map((modId) => {
-    const source = readFileSync(join(repoRoot, modId), "utf8");
-    const cjs = transpileToCjs(source, modId);
-    return `${JSON.stringify(modId)}: function(require, module, exports) {\n${cjs}\n}`;
-  });
-
-  return [
-    "(function(){",
-    "  var __factories = {",
-    moduleEntries.map((entry) => `    ${entry}`).join(",\n"),
-    "  };",
-    "  var __cache = {};",
-    "  function __resolve(fromId, spec) {",
-    "    var parts = fromId.split('/');",
-    "    parts.pop();",
-    "    var segs = spec.split('/');",
-    "    for (var i = 0; i < segs.length; i += 1) {",
-    "      var s = segs[i];",
-    "      if (!s || s === '.') continue;",
-    "      if (s === '..') { parts.pop(); continue; }",
-    "      parts.push(s);",
-    "    }",
-    "    return parts.join('/');",
-    "  }",
-    "  function __require(fromId, spec) {",
-    "    var target = spec.charAt(0) === '.' ? __resolve(fromId, spec) : spec;",
-    "    if (__cache[target]) return __cache[target].exports;",
-    "    var factory = __factories[target];",
-    "    if (!factory) throw new Error('Missing bridge module: ' + target);",
-    "    var mod = { exports: {} };",
-    "    __cache[target] = mod;",
-    "    factory(function(dep) { return __require(target, dep); }, mod, mod.exports);",
-    "    return mod.exports;",
-    "  }",
-    "  __require('desktop-linux/dist/index.html', '../src/desktop-bridge.ts');",
-    "})();",
-    "",
-  ].join("\n");
+  return `${bundleModulesToIife(
+    repoRoot,
+    BRIDGE_MODULES,
+    ["__require('desktop-linux/dist/index.html', '../src/desktop-bridge.ts');"],
+    "bridge",
+  )}\n`;
 }
 
 function buildDesktopIndexHtml(): string {
