@@ -6,6 +6,8 @@ import test from "node:test";
 import {
   buildPublicProofStandings,
   computePurgeTimestamp,
+  computeStartupActivityUsd,
+  formatProofRangeHours,
   formatProofRangeUsd,
   runBossBrigaderSwarm,
   runBossPhantomLedger,
@@ -191,4 +193,74 @@ test("2D quadrant, Balatro integrity multiplier, and validator self-test", () =>
   assert.equal(full.activeCount, 6);
 
   runValidatorSelfTest();
+});
+
+test("past-year Startup USD sum, Mentors hours standings, and Boss 1 leak checks", () => {
+  const activity = computeStartupActivityUsd({
+    revenueUsd: 400_000,
+    fundraisedUsd: 750_000,
+    costsUsd: 520_000,
+  });
+  assert.equal(activity, 1_670_000);
+  assert.equal(formatProofRangeUsd(activity), "$1M to $10M");
+
+  assert.equal(formatProofRangeHours(6), "0 to 10 hrs");
+  assert.equal(formatProofRangeHours(35), "25 to 50 hrs");
+  assert.equal(formatProofRangeHours(140), "100 to 250 hrs");
+  assert.equal(formatProofRangeHours(300), "250+ hrs");
+
+  const mentorSubs: RawProofSubmission[] = [
+    {
+      id: "m1",
+      targetId: "mentor-alpha",
+      cycleYear: 2026,
+      amountUsd: 0,
+      amountHours: 140,
+      growthPct: null,
+      privateNotes: "calendar-note",
+      submittedAt: "2026-03-10T00:00:00.000Z",
+      publishedAt: "2026-04-05T00:00:00.000Z",
+      purgeAfter: "2026-07-04T00:00:00.000Z",
+      verified: true,
+    },
+    {
+      id: "m2",
+      targetId: "mentor-beta",
+      cycleYear: 2026,
+      amountUsd: 0,
+      amountHours: 35,
+      growthPct: null,
+      privateNotes: "session-note",
+      submittedAt: "2026-03-10T00:00:00.000Z",
+      publishedAt: "2026-04-05T00:00:00.000Z",
+      purgeAfter: "2026-07-04T00:00:00.000Z",
+      verified: true,
+    },
+  ];
+  const standings = buildPublicProofStandings(mentorSubs, { unit: "hours" });
+  assert.equal(standings.length, 2);
+  assert.equal(standings[0]?.targetId, "mentor-alpha");
+  assert.equal(standings[0]?.unit, "hours");
+  assert.equal(standings[0]?.displayRange, "100 to 250 hrs");
+  assert.equal(standings[0]?.proofPercentile, 100);
+  assert.equal(standings[1]?.displayRange, "25 to 50 hrs");
+  assert.equal(standings[1]?.proofPercentile, 0);
+
+  assert.equal(runBossPhantomLedger(standings, mentorSubs, "2026-05-01T00:00:00.000Z").defeated, true);
+  assert.equal(
+    runBossPhantomLedger(
+      [{ ...standings[0]!, amountHours: 140 } as unknown as (typeof standings)[0]],
+      mentorSubs,
+      "2026-05-01T00:00:00.000Z",
+    ).defeated,
+    false,
+  );
+  assert.equal(
+    runBossPhantomLedger(
+      [{ ...standings[0]!, proofBreakdown: { revenueUsd: 1, fundraisedUsd: 2, costsUsd: 3 } } as unknown as (typeof standings)[0]],
+      mentorSubs,
+      "2026-05-01T00:00:00.000Z",
+    ).defeated,
+    false,
+  );
 });

@@ -18,7 +18,7 @@ scoring_defaults:
     first_party_https_only: true
     private_figures_in_git: false
   proof_pillar:
-    rolling_years: 3
+    rolling_years: 1
     intake_month: March
     reveal_month: April
     raw_purge_days_after_publish: 90
@@ -70,13 +70,13 @@ topic_blueprints:
   - id: startups
     title: Startups Leaderboard
     keeper: Ascendus
-    proof_metric_name: "3-Year Verified Revenue & Funding Growth"
-    proof_unit: usd_and_pct
+    proof_metric_name: "Past-Year Economic Activity ($ = Revenue + Fundraised + Costs)"
+    proof_unit: usd
     criteria:
       - { id: product_innovation, label: "Product Innovation & Craft", weight: 0.20 }
       - { id: customer_traction, label: "Customer Love & Traction", weight: 0.20 }
       - { id: founder_grit, label: "Founder Grit & Leadership", weight: 0.15 }
-      - { id: colorado_impact, label: "Colorado Community Impact", weight: 0.15 }
+      - { id: colorado_impact, label: "World Impact, Goodwill & Ecosystem Benefit", weight: 0.15 }
       - { id: team_culture, label: "Team Culture & Workplace", weight: 0.10 }
       - { id: market_ambition, label: "Category & Market Ambition", weight: 0.10 }
       - { id: momentum, label: "Momentum & Velocity", weight: 0.10 }
@@ -84,13 +84,13 @@ topic_blueprints:
   - id: investors
     title: Investors Leaderboard
     keeper: Venturus
-    proof_metric_name: "3-Year Verified Colorado-HQ Capital Deployed"
+    proof_metric_name: "Past-Year Verified Amount Invested ($)"
     proof_unit: usd
     criteria:
       - { id: founder_friendliness, label: "Founder Friendliness & Terms", weight: 0.20 }
       - { id: process_speed, label: "Speed & Clarity of Process", weight: 0.15 }
       - { id: post_invest_support, label: "Post-Investment Support", weight: 0.15 }
-      - { id: colorado_commitment, label: "Colorado Ecosystem Commitment", weight: 0.15 }
+      - { id: colorado_commitment, label: "World Impact, Goodwill & Ecosystem Benefit", weight: 0.15 }
       - { id: domain_insight, label: "Domain & Strategic Insight", weight: 0.15 }
       - { id: follow_on_network, label: "Follow-On & Co-Investor Network", weight: 0.10 }
       - { id: communication_trust, label: "Communication & Trust", weight: 0.10 }
@@ -99,21 +99,36 @@ topic_blueprints:
     title: Sponsors Leaderboard
     keeper: Sponsorus
     core_register_ui: true
-    proof_metric_name: "3-Year Verified Community Sponsor Dollars"
+    proof_metric_name: "Past-Year Verified Amount Sponsored ($)"
     proof_unit: usd
     criteria:
       - { id: founder_value, label: "Direct Founder Value & Perks", weight: 0.20 }
       - { id: program_backing, label: "Year-Round Event & Program Backing", weight: 0.20 }
       - { id: low_pitch_respect, label: "Zero-Spam & Low-Pitch Respect", weight: 0.15 }
-      - { id: grassroots_commitment, label: "Colorado Grassroots Commitment", weight: 0.15 }
+      - { id: grassroots_commitment, label: "World Impact, Goodwill & Grassroots Benefit", weight: 0.15 }
       - { id: mentor_access, label: "Access to Mentors & Resources", weight: 0.10 }
       - { id: regional_reach, label: "Inclusivity Across Colorado Regions", weight: 0.10 }
       - { id: reliability, label: "Follow-Through & Reliability", weight: 0.10 }
 
+  - id: mentors
+    title: Mentors Leaderboard
+    keeper: Mentorus
+    core_register_ui: true
+    proof_metric_name: "Past-Year Verified Time Mentored (Hours)"
+    proof_unit: hours
+    criteria:
+      - { id: world_impact, label: "World Impact, Goodwill & Community Benefit", weight: 0.20 }
+      - { id: goodwill_generosity, label: "Generosity & No-Strings Help", weight: 0.20 }
+      - { id: founder_benefit, label: "Clear Founder Benefit & Outcomes", weight: 0.15 }
+      - { id: actionable_guidance, label: "Practical, Specific Guidance", weight: 0.15 }
+      - { id: colorado_commitment, label: "Colorado Ecosystem Commitment", weight: 0.10 }
+      - { id: responsiveness, label: "Responsiveness & Follow-Through", weight: 0.10 }
+      - { id: inclusivity_trust, label: "Trust, Candor & Inclusivity", weight: 0.10 }
+
   - id: nonprofits
     title: Nonprofits & Civic Hubs Leaderboard
     keeper: Leaderbeard
-    proof_metric_name: "3-Year Verified Program Impact Hours or Grants"
+    proof_metric_name: "Past-Year Verified Program Impact Hours or Grants"
     proof_unit: usd_or_hours
     criteria:
       - { id: program_outcomes, label: "Measurable Community Outcomes", weight: 0.25 }
@@ -125,7 +140,7 @@ topic_blueprints:
   - id: open-source
     title: Open-Source Projects Leaderboard
     keeper: Leaderbeard
-    proof_metric_name: "3-Year Verified Maintainer Releases & Contributor Growth"
+    proof_metric_name: "Past-Year Verified Maintainer Releases & Contributor Growth"
     proof_unit: count
     criteria:
       - { id: code_quality, label: "Reliability & Documentation Craft", weight: 0.25 }
@@ -137,7 +152,7 @@ topic_blueprints:
   - id: custom
     title: Custom Community Leaderboard
     keeper: Leaderbeard
-    proof_metric_name: "3-Year Verified Proof Metric"
+    proof_metric_name: "Past-Year Verified Proof Metric"
     proof_unit: custom
     criteria:
       - { id: quality, label: "Craft & Quality", weight: 0.25 }

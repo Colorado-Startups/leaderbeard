@@ -135,6 +135,23 @@ export function runValidatorSelfTest(): void {
   };
   validateConfig(validConfig);
 
+  const mentorConfig: LeaderboardConfig = {
+    ...validConfig,
+    slug: "mentors",
+    communityName: "Colorado Mentor Leaderboard",
+    topic: "mentors",
+    keeperName: "Mentorus",
+    proof: {
+      metricName: "Past-Year Verified Time Mentored (Hours)",
+      unit: "hours",
+      rollingYears: 1,
+      intakeMonth: "March",
+      revealMonth: "April",
+      rawPurgeDays: 90,
+    },
+  };
+  validateConfig(mentorConfig);
+
   const badWeightConfig: LeaderboardConfig = {
     ...validConfig,
     karma: {
@@ -200,7 +217,7 @@ export function runValidatorSelfTest(): void {
     /duplicate website host/,
   );
 
-  console.log("validator.ts --self-test passed (5 assertions).");
+  console.log("validator.ts --self-test passed (6 assertions).");
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

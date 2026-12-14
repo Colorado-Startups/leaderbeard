@@ -28,7 +28,7 @@
       "maxLength": 120
     },
     "topic": {
-      "enum": ["startups", "investors", "sponsors", "nonprofits", "open-source", "custom"]
+      "enum": ["startups", "investors", "sponsors", "mentors", "nonprofits", "open-source", "custom"]
     },
     "siteUrl": {
       "type": "string",
@@ -50,7 +50,7 @@
       "additionalProperties": false,
       "properties": {
         "metricName": { "type": "string", "minLength": 3 },
-        "unit": { "enum": ["usd", "usd_and_pct", "usd_or_hours", "count", "pct", "custom"] },
+        "unit": { "enum": ["usd", "usd_and_pct", "hours", "usd_or_hours", "count", "pct", "custom"] },
         "rollingYears": { "type": "integer", "minimum": 1, "maximum": 10 },
         "intakeMonth": { "type": "string" },
         "revealMonth": { "type": "string" },

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Core types for Leaderbeard: Directory, 3-Year Proof ($), Community Karma, and 2D Quadrants.
 
-export type TopicKind = "startups" | "investors" | "sponsors" | "nonprofits" | "open-source" | "custom";
+export type TopicKind = "startups" | "investors" | "sponsors" | "mentors" | "nonprofits" | "open-source" | "custom";
 export type VisibilityMode = "top-public" | "full-public";
 export type RatingTierId =
   | "peak-backer"
@@ -24,7 +24,7 @@ export interface CriterionSpec {
 
 export interface ProofConfig {
   readonly metricName: string;
-  readonly unit: "usd" | "usd_and_pct" | "usd_or_hours" | "count" | "pct" | "custom";
+  readonly unit: "usd" | "usd_and_pct" | "hours" | "usd_or_hours" | "count" | "pct" | "custom";
   readonly rollingYears: number;
   readonly intakeMonth: string;
   readonly revealMonth: string;
@@ -96,11 +96,19 @@ export interface KarmaAggregationResult {
   readonly collectingTargetIds: string[];
 }
 
+export interface StartupActivityBreakdown {
+  readonly revenueUsd: number;
+  readonly fundraisedUsd: number;
+  readonly costsUsd: number;
+}
+
 export interface RawProofSubmission {
   readonly id: string;
   readonly targetId: string;
   readonly cycleYear: number;
   readonly amountUsd: number;
+  readonly amountHours?: number;
+  readonly proofBreakdown?: StartupActivityBreakdown;
   readonly growthPct: number | null;
   readonly privateNotes: string;
   readonly submittedAt: string;
@@ -112,6 +120,7 @@ export interface RawProofSubmission {
 export interface PublicProofStanding {
   readonly targetId: string;
   readonly cycleYear: number;
+  readonly unit?: "usd" | "hours";
   readonly displayRange: string;
   readonly growthPct: number | null;
   readonly proofPercentile: number;
