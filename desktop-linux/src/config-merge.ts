@@ -38,6 +38,8 @@ const LINUX_PATH_OVERRIDES: Readonly<Record<string, string>> = {
   claude: "~/.config/Claude/claude_desktop_config.json",
   "github-copilot": "~/.config/Code/User/mcp.json",
   "m365-copilot": "~/.config/leaderbeard/m365-ai-plugin.json",
+  gemini: "~/.gemini/settings.json",
+  anythingllm: "~/.config/anythingllm-desktop/storage/plugins/anythingllm_mcp_servers.json",
 };
 
 const CONTAINER_KEY_BY_KIND: Readonly<Record<RemoteConfigKind, string>> = {
@@ -56,7 +58,12 @@ export function isValidAiSurfaceId(raw: string): raw is AiSurfaceId {
 
 /** Returns the default Linux config path (with ~ prefix when home-scoped). */
 export function getLinuxDefaultConfigPath(surface: AiSurfaceId): string {
-  const client = getClient(surface);
+  const normalized = String(surface || "").trim().toLowerCase();
+  const directOverride = LINUX_PATH_OVERRIDES[normalized];
+  if (directOverride) {
+    return directOverride;
+  }
+  const client = getClient(normalized);
   if (!client) {
     throw new Error(`Unknown AI Desktop surface: ${surface}`);
   }
@@ -128,11 +135,19 @@ function mergeJsonSurface(
     baseObj = { ...parsed };
   }
 
-  const client = getClient(surface);
+  const normalized = String(surface || "").trim().toLowerCase();
+  const client = getClient(normalized);
   if (!client) {
     throw new Error(`Unknown AI Desktop surface: ${surface}`);
   }
-  const containerKey = CONTAINER_KEY_BY_KIND[client.remoteConfigKind];
+  const containerKey =
+    normalized === "gemini" || normalized === "anythingllm"
+      ? "mcpServers"
+      : CONTAINER_KEY_BY_KIND[client.remoteConfigKind];
+
+  if (!(containerKey in snippetParsed) && "runtimes" in snippetParsed) {
+    return `${JSON.stringify({ ...baseObj, ...snippetParsed }, null, 2)}\n`;
+  }
 
   const existingContainerRaw = baseObj[containerKey];
   if (existingContainerRaw !== undefined && !isPlainRecord(existingContainerRaw)) {

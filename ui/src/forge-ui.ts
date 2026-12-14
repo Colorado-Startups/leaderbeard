@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Pure SSR + browser-hydrated renderer and interactive controller for Leaderbeard Forge of Standings.
 
+import {
+  LATEST_PROTOCOL_VERSION,
+  LEGACY_PROTOCOL_VERSION,
+} from "@colorado-startups/character-kit/worker";
 import { AI_SURFACE_IDS, buildAllSurfaceConfigs } from "../../mcp/surfaces.ts";
 import type { QuadrantId } from "../../src/types.ts";
 import {
@@ -494,7 +498,7 @@ function renderQuestQ5(state: ForgeState): string {
     <section class="quest-panel" id="quest-q5">
       <div class="quest-header">
         <div>
-          <h2>${state.hud.hideGameHud ? "5. Dual-Spec MCP & AI Desktop Configs" : `Q5: Pair ${AI_SURFACE_IDS.length} AI Desktops (2026-07-28 + 2025-06-18)`}</h2>
+          <h2>${state.hud.hideGameHud ? "5. Dual-Spec MCP & AI Desktop Configs" : `Q5: Pair ${AI_SURFACE_IDS.length} AI Desktops (${LATEST_PROTOCOL_VERSION} + ${LEGACY_PROTOCOL_VERSION})`}</h2>
           <p>Generates client snippets for all ${surfaces.length} AI Desktops over HTTPS while automatically blocking .cn and PRC-hosted domains.</p>
         </div>
         <span class="tag">${surfaces.length} Surfaces</span>
@@ -561,7 +565,7 @@ function renderQuestBosses(state: ForgeState): string {
       id: "tower-of-babel" as const,
       faultKey: "towerOfBabel" as keyof BossFaultFlags,
       title: state.hud.hideGameHud ? "Audit 3: Dual-Spec MCP Probe" : "Boss 3: Tower of Babel",
-      summary: `Probes 2026-07-28 server/discover, 2025-06-18 initialize, 6 tools, ${AI_SURFACE_IDS.length} surfaces, and .cn host blocking.`,
+      summary: `Probes ${LATEST_PROTOCOL_VERSION} server/discover, ${LEGACY_PROTOCOL_VERSION} initialize, 6 tools, ${AI_SURFACE_IDS.length} surfaces, and .cn host blocking.`,
       result: b3,
       extra: b3
         ? `<div class="muted">Protocols: ${escapeHtml(b3.checkedProtocols.join(", ") || "none")} | Tools: ${b3.checkedTools.length}/6 | Surfaces: ${b3.checkedSurfaces.length}/${AI_SURFACE_IDS.length}</div>`

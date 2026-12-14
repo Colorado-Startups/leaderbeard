@@ -105,6 +105,40 @@ test("merges JSON, TOML, and YAML configs non-destructively and idempotently", (
   assert.ok(yamlMerged.mergedContent.includes("  sibling:"));
   assert.ok(yamlMerged.mergedContent.includes('uri: "https://coloradostartups.org/mcp/leaderbeard"'));
   assert.equal(yamlMerged.mergedContent.match(/  leaderbeard:/g)?.length, 1);
+
+  const m365Merged = mergeDesktopConfigContent({
+    surface: "m365-copilot",
+    serverName: "leaderbeard",
+    endpointUrl: "https://coloradostartups.org/mcp/leaderbeard",
+    existingContent: '{"customField":"keep"}\n',
+  });
+  const m365Parsed = JSON.parse(m365Merged.mergedContent) as {
+    customField: string;
+    schema_version: string;
+    runtimes: Array<{ type: string; spec: { url: string } }>;
+  };
+  assert.equal(m365Parsed.customField, "keep");
+  assert.equal(m365Parsed.schema_version, "v2.4");
+  assert.equal(m365Parsed.runtimes[0]?.type, "RemoteMCPServer");
+
+  const geminiMerged = mergeDesktopConfigContent({
+    surface: "gemini",
+    serverName: "leaderbeard",
+    endpointUrl: "https://coloradostartups.org/mcp/leaderbeard",
+    existingContent: '{"mcpServers":{"other":{"httpUrl":"https://example.org/mcp"}}}\n',
+  });
+  const geminiParsed = JSON.parse(geminiMerged.mergedContent) as Record<string, Record<string, Record<string, string>>>;
+  assert.equal(geminiParsed["mcpServers"]?.["other"]?.["httpUrl"], "https://example.org/mcp");
+  assert.equal(geminiParsed["mcpServers"]?.["leaderbeard"]?.["httpUrl"], "https://coloradostartups.org/mcp/leaderbeard");
+
+  const anythingMerged = mergeDesktopConfigContent({
+    surface: "anythingllm",
+    serverName: "leaderbeard",
+    endpointUrl: "https://coloradostartups.org/mcp/leaderbeard",
+    existingContent: "",
+  });
+  const anythingParsed = JSON.parse(anythingMerged.mergedContent) as Record<string, Record<string, Record<string, string>>>;
+  assert.equal(anythingParsed["mcpServers"]?.["leaderbeard"]?.["type"], "streamable");
 });
 
 test("atomic 0600 install creates 0600 .bak backup and preserves prior bytes", () => {

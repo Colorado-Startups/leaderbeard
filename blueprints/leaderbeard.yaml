@@ -181,5 +181,7 @@ mcp:
     - cursor
     - windsurf
     - lmstudio
+    - gemini
+    - anythingllm
   blocked_domain_suffixes:
     - ".cn"

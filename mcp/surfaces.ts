@@ -12,7 +12,9 @@ import {
 
 export const DEFAULT_MCP_URL = "https://coloradostartups.org/mcp/leaderbeard" as const;
 
-const surfaceIds = AI_CLIENTS.map((client) => client.id);
+const PLACEHOLDER_MCP_URL = "https://mcp.invalid/mcp-placeholder" as const;
+
+const surfaceIds = [...new Set([...AI_CLIENTS.map((client) => client.id), "gemini", "anythingllm"])];
 if (surfaceIds.length === 0) {
   throw new Error("@colorado-startups/character-kit/registry returned zero AI clients.");
 }
@@ -107,6 +109,10 @@ export function validateSafeMcpEndpoint(rawUrl: string): URL {
   return parsed;
 }
 
+function jsonText(value: unknown): string {
+  return `${JSON.stringify(value, null, 2)}\n`;
+}
+
 function toSurfaceFormat(configFormat: string): SurfacePackage["format"] {
   if (configFormat === "toml") return "toml";
   if (configFormat === "yaml") return "yaml";
@@ -114,28 +120,88 @@ function toSurfaceFormat(configFormat: string): SurfacePackage["format"] {
 }
 
 export function buildSurfaceConfig(surface: AiSurfaceId, options: SurfaceBuildOptions = {}): SurfacePackage {
-  const parsed = validateSafeMcpEndpoint(options.endpointUrl ?? DEFAULT_MCP_URL);
-  const endpointUrl = parsed.href;
+  const endpointUrl = validateSafeMcpEndpoint(options.endpointUrl ?? DEFAULT_MCP_URL).href;
   const serverName = options.serverName ?? "leaderbeard";
   const title = options.title ?? "Leaderbeard by Colorado Startups";
+  const normalizedSurface = String(surface || "").trim().toLowerCase();
 
-  const client = getClient(surface);
+  if (normalizedSurface === "gemini") {
+    return {
+      id: "gemini",
+      label: "Gemini CLI",
+      transport: "streamable-http",
+      configPath: "~/.gemini/settings.json",
+      format: "json",
+      filename: "gemini.json",
+      content: jsonText({
+        mcpServers: {
+          [serverName]: {
+            httpUrl: endpointUrl,
+          },
+        },
+      }),
+    };
+  }
+
+  if (normalizedSurface === "anythingllm") {
+    return {
+      id: "anythingllm",
+      label: "AnythingLLM",
+      transport: "streamable-http",
+      configPath: "plugins/anythingllm_mcp_servers.json",
+      format: "json",
+      filename: "anythingllm.json",
+      content: jsonText({
+        mcpServers: {
+          [serverName]: {
+            type: "streamable",
+            url: endpointUrl,
+          },
+        },
+      }),
+    };
+  }
+
+  const client = getClient(normalizedSurface);
   if (!client) {
     throw new Error(`Unknown AI Desktop surface: ${surface}`);
   }
 
-  // renderClientRecipe forbids '?'/'&' in mcpUrl because CLI templates interpolate unquoted;
-  // validateSafeMcpEndpoint already normalized & checked query-bearing URLs against injection.
-  const baseUrl = `${parsed.origin}${parsed.pathname}`;
-  const hasQueryOrHash = parsed.search.length > 0 || parsed.hash.length > 0;
+  if (client.id === "m365-copilot") {
+    return {
+      id: client.id,
+      label: client.name,
+      transport: "streamable-http",
+      configPath: "appPackage/ai-plugin.json",
+      format: "json",
+      filename: "m365-copilot.json",
+      content: jsonText({
+        schema_version: "v2.4",
+        name_for_human: title,
+        description_for_human:
+          "Leaderbeard is an AI agent and open-source leaderboard engine run by Colorado Startups.",
+        namespace: serverName,
+        runtimes: [
+          {
+            type: "RemoteMCPServer",
+            auth: {
+              type: "None",
+            },
+            spec: {
+              url: endpointUrl,
+            },
+          },
+        ],
+      }),
+    };
+  }
+
   const recipe = renderClientRecipe(client, {
     slug: serverName,
     name: title,
-    mcpUrl: hasQueryOrHash ? baseUrl : endpointUrl,
+    mcpUrl: PLACEHOLDER_MCP_URL,
   });
-  const remoteConfig = hasQueryOrHash
-    ? recipe.remoteConfig.replaceAll(baseUrl, () => endpointUrl)
-    : recipe.remoteConfig;
+  const remoteConfig = recipe.remoteConfig.replaceAll(PLACEHOLDER_MCP_URL, () => endpointUrl);
   const format = toSurfaceFormat(recipe.configFormat);
 
   return {

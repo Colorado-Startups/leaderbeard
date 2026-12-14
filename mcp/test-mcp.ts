@@ -256,11 +256,43 @@ test("all 6 read-only tools work and preserve top-public and Proof privacy bound
   assert.equal(codexToml.includes("bearer_token_env_var"), false);
   assert.ok(codexToml.includes('url = "https://coloradostartups.org/mcp/leaderbeard?ref=a%20b"'));
 
-  const m365Manifest = JSON.parse(bpSurfaces.find((s) => s.id === "m365-copilot")?.content ?? "{}") as {
-    mcpServers: { leaderbeard: { url: string } };
+  const m365Surface = bpSurfaces.find((s) => s.id === "m365-copilot");
+  assert.equal((m365Surface as { configPath?: string } | undefined)?.configPath, "appPackage/ai-plugin.json");
+  const m365Manifest = JSON.parse(m365Surface?.content ?? "{}") as {
+    schema_version: string;
+    description_for_human: string;
+    runtimes: Array<{ type: string; auth: { type: string }; spec: { url: string } }>;
+  };
+  assert.equal(m365Manifest.schema_version, "v2.4");
+  assert.ok(m365Manifest.description_for_human.includes("Colorado Startups"));
+  assert.equal(m365Manifest.runtimes[0]?.type, "RemoteMCPServer");
+  assert.equal(m365Manifest.runtimes[0]?.auth.type, "None");
+  assert.equal(
+    m365Manifest.runtimes[0]?.spec.url,
+    "https://coloradostartups.org/mcp/leaderbeard?ref=a%20b",
+  );
+
+  const geminiSurface = bpSurfaces.find((s) => s.id === "gemini");
+  assert.equal((geminiSurface as { configPath?: string } | undefined)?.configPath, "~/.gemini/settings.json");
+  const geminiJson = JSON.parse(geminiSurface?.content ?? "{}") as {
+    mcpServers: { leaderbeard: { httpUrl: string } };
   };
   assert.equal(
-    m365Manifest.mcpServers.leaderbeard.url,
+    geminiJson.mcpServers.leaderbeard.httpUrl,
+    "https://coloradostartups.org/mcp/leaderbeard?ref=a%20b",
+  );
+
+  const anythingSurface = bpSurfaces.find((s) => s.id === "anythingllm");
+  assert.equal(
+    (anythingSurface as { configPath?: string } | undefined)?.configPath,
+    "plugins/anythingllm_mcp_servers.json",
+  );
+  const anythingJson = JSON.parse(anythingSurface?.content ?? "{}") as {
+    mcpServers: { leaderbeard: { type: string; url: string } };
+  };
+  assert.equal(anythingJson.mcpServers.leaderbeard.type, "streamable");
+  assert.equal(
+    anythingJson.mcpServers.leaderbeard.url,
     "https://coloradostartups.org/mcp/leaderbeard?ref=a%20b",
   );
 

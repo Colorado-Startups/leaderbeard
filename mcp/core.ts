@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Pure dual-spec MCP core (2026-07-28 server/discover + 2025-06-18 initialize),
+// Pure dual-spec MCP core (server/discover + initialize) via @colorado-startups/character-kit/worker,
 // 6 read-only leaderboard tools, and Boss 3 Tower of Babel probe verifier.
 // Zero Node builtins or import.meta.url so Cloudflare Workers and Node stdio share one module.
 
@@ -440,7 +440,7 @@ export function negotiateProtocolVersion(requested?: unknown): ProtocolVersion {
   return isProtocolVersion(requested) ? requested : LATEST_PROTOCOL_VERSION;
 }
 
-/** Extracts MCP 2026-07-28 per-request version metadata from HTTP header, params, or _meta. */
+/** Extracts per-request MCP version metadata from HTTP header, params, or _meta. */
 export function extractRequestProtocolMetadata(
   raw: unknown,
   headerVersion?: string | null,
@@ -847,7 +847,7 @@ export function createLeaderbeardCore(dataset: LeaderbeardDataset = DEFAULT_LEAD
       let result: unknown;
 
       if (raw.method === "server/discover") {
-        // MCP 2026-07-28 stateless server discovery + per-request version metadata.
+        // Stateless server discovery + per-request version metadata.
         const discoverVersion = protoMeta.source === "default" ? LATEST_PROTOCOL_VERSION : protoMeta.resolvedVersion;
         result = {
           resultType: "complete",
@@ -874,7 +874,7 @@ export function createLeaderbeardCore(dataset: LeaderbeardDataset = DEFAULT_LEAD
           },
         };
       } else if (raw.method === "initialize") {
-        // MCP 2025-06-18 (and 2026-07-28) stateful handshake.
+        // Stateful handshake.
         const negotiated = negotiateProtocolVersion(params?.protocolVersion ?? protoMeta.requestedVersion);
         result = {
           protocolVersion: negotiated,
@@ -951,7 +951,7 @@ export function runBossTowerOfBabel(
   const core = createLeaderbeardCore(dataset);
   const dispatch = overrides.handlePayload ?? core.handlePayload;
 
-  // 1. Probe MCP 2026-07-28 server/discover with per-request version metadata.
+  // 1. Probe latest server/discover with per-request version metadata.
   const discoverReply = dispatch(
     {
       jsonrpc: "2.0",
@@ -988,7 +988,7 @@ export function runBossTowerOfBabel(
     findings.push(`MCP ${LATEST_PROTOCOL_VERSION} server/discover missing per-request _meta version or serverInfo.`);
   }
 
-  // 2. Probe MCP 2025-06-18 initialize handshake.
+  // 2. Probe legacy initialize handshake.
   const initReply = dispatch({
     jsonrpc: "2.0",
     id: 2,

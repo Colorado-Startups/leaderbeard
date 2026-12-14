@@ -7,7 +7,7 @@ flowchart TB
   D1["Cloudflare D1 (Ratings + 90d Proof Vault)"] --> WORKER["Cloudflare Worker (HTML + JSON + /mcp)"]
   DIST --> WORKER
   R2["Cloudflare R2 (Media & Exports)"] --> WORKER
-  WORKER --> AI["14 AI Desktops via /mcp"]
+  WORKER --> AI["16 AI Desktops via /mcp"]
 ```
 
 | Layer | Language & Runtime | Responsibility |

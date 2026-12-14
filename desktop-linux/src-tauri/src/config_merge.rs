@@ -159,6 +159,14 @@ fn merge_json(existing: &str, snippet: &str, surface: &str, server: &str) -> Res
         "zed" => "context_servers",
         _ => "mcpServers",
     };
+    if surface == "m365-copilot" && !s_obj.contains_key(ckey) && s_obj.contains_key("runtimes") {
+        for (k, v) in s_obj {
+            base.insert(k.clone(), v.clone());
+        }
+        return serde_json::to_string_pretty(&Value::Object(base))
+            .map(|s| format!("{s}\n"))
+            .map_err(|e| e.to_string());
+    }
     let mut container = match base.get(ckey) {
         Some(v) => v.as_object().ok_or("Container key must be a JSON object.")?.clone(),
         None => serde_json::Map::new(),
@@ -297,5 +305,20 @@ mod tests {
         let m365_val: Value = serde_json::from_str(&m365_merged).unwrap();
         assert!(m365_val["mcpServers"]["existing"].is_object());
         assert_eq!(m365_val["mcpServers"]["leaderbeard"]["url"], "https://coloradostartups.org/mcp/leaderbeard");
+
+        let m365_plugin_snippet = "{\n  \"schema_version\": \"v2.4\",\n  \"namespace\": \"leaderbeard\",\n  \"runtimes\": [{\"type\": \"RemoteMCPServer\", \"spec\": {\"url\": \"https://coloradostartups.org/mcp/leaderbeard\"}}]\n}\n";
+        let m365_plugin_merged = merge_json("{\"custom\": true}\n", m365_plugin_snippet, "m365-copilot", "leaderbeard").unwrap();
+        let m365_plugin_val: Value = serde_json::from_str(&m365_plugin_merged).unwrap();
+        assert_eq!(m365_plugin_val["custom"], true);
+        assert_eq!(m365_plugin_val["schema_version"], "v2.4");
+        assert_eq!(m365_plugin_val["runtimes"][0]["type"], "RemoteMCPServer");
+
+        let gem_merged = merge_json("{}", "{\"mcpServers\": {\"leaderbeard\": {\"httpUrl\": \"https://coloradostartups.org/mcp/leaderbeard\"}}}", "gemini", "leaderbeard").unwrap();
+        let gem_val: Value = serde_json::from_str(&gem_merged).unwrap();
+        assert_eq!(gem_val["mcpServers"]["leaderbeard"]["httpUrl"], "https://coloradostartups.org/mcp/leaderbeard");
+
+        let any_merged = merge_json("{}", "{\"mcpServers\": {\"leaderbeard\": {\"type\": \"streamable\", \"url\": \"https://coloradostartups.org/mcp/leaderbeard\"}}}", "anythingllm", "leaderbeard").unwrap();
+        let any_val: Value = serde_json::from_str(&any_merged).unwrap();
+        assert_eq!(any_val["mcpServers"]["leaderbeard"]["type"], "streamable");
     }
 }
