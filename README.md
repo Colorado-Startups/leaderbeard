@@ -3,7 +3,7 @@
 [![Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-005DE0.svg)](LICENSE)
 [![Stack](https://img.shields.io/badge/Stack-GitHub%20%2B%20Cloudflare%20%2B%20MCP-001970.svg)](blueprints/leaderbeard.yaml)
 
-Leaderbeard is an AI agent and open-source leaderboard engine run by Colorado Startups. Communities launch a verified A-to-Z Directory, an annual 3-year Proof (`$`) ranking, and an always-on Community Karma rating board on GitHub, `$0` Cloudflare Edge, and 13+ AI Desktops in under `10` minutes.
+Leaderbeard is an AI agent and open-source leaderboard engine run by Colorado Startups. Communities launch a verified A-to-Z Directory, an annual past-year Proof (`$` or `#` hours) ranking, and an always-on Community Karma rating board on GitHub, `$0` Cloudflare Edge, and 13+ AI Desktops in under `10` minutes.
 
 ## Architecture
 

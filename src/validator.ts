@@ -217,7 +217,7 @@ export function runValidatorSelfTest(): void {
     /duplicate website host/,
   );
 
-  console.log("validator.ts --self-test passed (5 assertions).");
+  console.log("validator.ts --self-test passed (6 assertions).");
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -128,7 +128,7 @@ topic_blueprints:
   - id: nonprofits
     title: Nonprofits & Civic Hubs Leaderboard
     keeper: Leaderbeard
-    proof_metric_name: "3-Year Verified Program Impact Hours or Grants"
+    proof_metric_name: "Past-Year Verified Program Impact Hours or Grants"
     proof_unit: usd_or_hours
     criteria:
       - { id: program_outcomes, label: "Measurable Community Outcomes", weight: 0.25 }
@@ -140,7 +140,7 @@ topic_blueprints:
   - id: open-source
     title: Open-Source Projects Leaderboard
     keeper: Leaderbeard
-    proof_metric_name: "3-Year Verified Maintainer Releases & Contributor Growth"
+    proof_metric_name: "Past-Year Verified Maintainer Releases & Contributor Growth"
     proof_unit: count
     criteria:
       - { id: code_quality, label: "Reliability & Documentation Craft", weight: 0.25 }
@@ -152,7 +152,7 @@ topic_blueprints:
   - id: custom
     title: Custom Community Leaderboard
     keeper: Leaderbeard
-    proof_metric_name: "3-Year Verified Proof Metric"
+    proof_metric_name: "Past-Year Verified Proof Metric"
     proof_unit: custom
     criteria:
       - { id: quality, label: "Craft & Quality", weight: 0.25 }
