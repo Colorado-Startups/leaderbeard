@@ -78,14 +78,15 @@ export function createWorkerHandler(deps: WorkerDeps = {}): WorkerHandler {
         }
 
         if (request.method === "GET" && url.pathname === "/") {
-          const entities = await getPublicDirectory(env.DB, karmaConfig);
+          const proofUnit = resolveWorkerProofUnit(env.TOPIC);
+          const entities = await getPublicDirectory(env.DB, karmaConfig, proofUnit);
           const stats = buildStatsPayload(env, entities, karmaConfig, nowIso);
           const html = renderLeaderboardHtml(
             entities,
             stats,
             karmaConfig,
             env.TURNSTILE_SITE_KEY,
-            resolveWorkerProofUnit(env.TOPIC),
+            proofUnit,
           );
           return new Response(html, {
             status: 200,
@@ -149,12 +150,20 @@ export function createWorkerHandler(deps: WorkerDeps = {}): WorkerHandler {
         }
 
         if (request.method === "GET" && url.pathname === "/directory.json") {
-          const entities = await getPublicDirectory(env.DB, karmaConfig);
+          const entities = await getPublicDirectory(
+            env.DB,
+            karmaConfig,
+            resolveWorkerProofUnit(env.TOPIC),
+          );
           return jsonWithHeaders(buildDirectoryPayload(env, entities, nowIso));
         }
 
         if (request.method === "GET" && url.pathname === "/stats.json") {
-          const entities = await getPublicDirectory(env.DB, karmaConfig);
+          const entities = await getPublicDirectory(
+            env.DB,
+            karmaConfig,
+            resolveWorkerProofUnit(env.TOPIC),
+          );
           return jsonWithHeaders(buildStatsPayload(env, entities, karmaConfig, nowIso));
         }
 

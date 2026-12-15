@@ -963,6 +963,28 @@ test("mentors topic persists amountHours in D1, serves hours bands via MCP & /di
     demoAllowTestTokens: true,
   });
 
+  // Fresh mentors deployment must never serve seeded USD bands on /directory.json or /mcp before recomputeAggregates runs
+  const coldMentorsDir = (await handler
+    .fetch(new Request("https://leaderbeard.example/directory.json"), env)
+    .then((r) => r.json())) as DirectoryPayload;
+  assert.equal(coldMentorsDir.entities.every((e) => e.proof === null), true);
+  const coldMcpText = await handler
+    .fetch(
+      new Request("https://leaderbeard.example/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 99,
+          method: "tools/call",
+          params: { name: "proof_leaderboard", arguments: {} },
+        }),
+      }),
+      env,
+    )
+    .then((r) => r.text());
+  assert.equal(coldMcpText.includes("$1M to $10M"), false);
+
   // Missing amountHours returns 400 on mentors topic
   const missingHoursRes = await handler.fetch(
     new Request("https://leaderbeard.example/api/proof-intake", {
@@ -1080,7 +1102,7 @@ test("mentors topic persists amountHours in D1, serves hours bands via MCP & /di
   );
   assert.equal(usdDirWhileHoursLive.entities.find((e) => e.id === "clear-creek-bio")?.proof, null);
 
-  // Switch back to hours and purge raw submissions: previously materialized hours standings stay intact
+  // Switch back to hours and purge raw submissions: previously materialized hours standings stay intact, and switching back to usd preserves seeded USD standings
   await handler.scheduled({ cron: "0 3 * * *", scheduledTime: Date.parse("2026-12-11T12:00:00.000Z"), noRetry() {} }, env);
   const hoursAfterPurge = (await handler
     .fetch(new Request("https://leaderbeard.example/directory.json"), env)
@@ -1088,5 +1110,12 @@ test("mentors topic persists amountHours in D1, serves hours bands via MCP & /di
   assert.equal(
     hoursAfterPurge.entities.find((e) => e.id === "pikes-peak-cloud")?.proof?.displayRange,
     "100 to 250 hrs",
+  );
+  const usdAfterHoursPurge = (await handler
+    .fetch(new Request("https://leaderbeard.example/directory.json"), { ...env, TOPIC: "startups" })
+    .then((r) => r.json())) as DirectoryPayload;
+  assert.equal(
+    usdAfterHoursPurge.entities.find((e) => e.id === "mesa-water-tech")?.proof?.displayRange,
+    "$10K to $200K",
   );
 });

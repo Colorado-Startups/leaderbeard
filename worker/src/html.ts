@@ -39,7 +39,10 @@ function quadrantBadgeClass(quadrant: QuadrantId): string {
   }
 }
 
-function renderQuadrantSvg(entities: readonly PublicEntityRecord[]): string {
+function renderQuadrantSvg(
+  entities: readonly PublicEntityRecord[],
+  proofUnit: "usd" | "hours" = "usd",
+): string {
   const width = 560;
   const height = 320;
   const padLeft = 56;
@@ -81,8 +84,9 @@ function renderQuadrantSvg(entities: readonly PublicEntityRecord[]): string {
     })
     .join("");
 
+  const unitAria = proofUnit === "hours" ? "Hours" : "Dollar";
   return `
-    <svg viewBox="0 0 ${width} ${height}" class="quadrant-svg" role="img" aria-label="2D Proof Dollar vs Community Karma Quadrant">
+    <svg viewBox="0 0 ${width} ${height}" class="quadrant-svg" role="img" aria-label="2D Proof ${unitAria} vs Community Karma Quadrant">
       <rect x="${padLeft}" y="${padTop}" width="${plotW / 2}" height="${karmaThresholdY - padTop}" fill="#eff6ff" />
       <rect x="${midX}" y="${padTop}" width="${plotW / 2}" height="${karmaThresholdY - padTop}" fill="#f0fdf4" />
       <rect x="${padLeft}" y="${karmaThresholdY}" width="${plotW / 2}" height="${padTop + plotH - karmaThresholdY}" fill="#f8fafc" />
@@ -101,7 +105,11 @@ function renderQuadrantSvg(entities: readonly PublicEntityRecord[]): string {
     <p class="muted">Plotted ${plottedEntities.length} entities with both verified Proof and public Karma; ${unplottedCount} entities remain unplotted while collecting quorum, single-pillar, or member-gated.</p>`;
 }
 
-function renderLeagueTable(title: string, rows: readonly LeagueRow[]): string {
+function renderLeagueTable(
+  title: string,
+  rows: readonly LeagueRow[],
+  unitBadge = "$",
+): string {
   const body = rows
     .map(
       (row) => `
@@ -125,7 +133,7 @@ function renderLeagueTable(title: string, rows: readonly LeagueRow[]): string {
               <th>League</th>
               <th class="num">Entities</th>
               <th class="num">Quorum Met</th>
-              <th class="num">Proof ($)</th>
+              <th class="num">Proof (${unitBadge})</th>
               <th class="num">Avg Public Karma</th>
             </tr>
           </thead>
@@ -438,7 +446,7 @@ export function renderLeaderboardHtml(
         <div class="kpi-value">${stats.totals.publicKarmaEntities}</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Verified Proof ($)</div>
+        <div class="kpi-label">Verified Proof (${unitBadge})</div>
         <div class="kpi-value">${stats.totals.verifiedProofEntities}</div>
       </div>
       <div class="kpi-card">
@@ -452,8 +460,8 @@ export function renderLeaderboardHtml(
     </section>
 
     <section class="card">
-      <h2>2D Proof ($) x Community Karma Quadrant</h2>
-      ${renderQuadrantSvg(entities)}
+      <h2>2D Proof (${unitBadge}) x Community Karma Quadrant</h2>
+      ${renderQuadrantSvg(entities, proofUnit)}
       <div class="quadrant-summary">
         <div class="quadrant-box"><strong>Community Champions</strong>: ${stats.quadrants["community-champions"]}</div>
         <div class="quadrant-box"><strong>Beloved Emerging</strong>: ${stats.quadrants["beloved-emerging"]}</div>
@@ -463,8 +471,8 @@ export function renderLeaderboardHtml(
     </section>
 
     <section class="grid-2">
-      ${renderLeagueTable("Region Leagues", stats.regionLeagues)}
-      ${renderLeagueTable("Cohort Leagues", stats.cohortLeagues)}
+      ${renderLeagueTable("Region Leagues", stats.regionLeagues, unitBadge)}
+      ${renderLeagueTable("Cohort Leagues", stats.cohortLeagues, unitBadge)}
     </section>
 
     <section class="card">

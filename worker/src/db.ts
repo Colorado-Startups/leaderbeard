@@ -572,25 +572,35 @@ interface JoinedEntityRow {
   readonly updated_at: string | null;
 }
 
-/** Reads strictly public, alphabetically ordered directory rows with gating enforced. */
+/** Reads strictly public, alphabetically ordered directory rows with gating and active proofUnit scoping enforced. */
 export async function getPublicDirectory(
   db: D1Database,
   karmaConfig: KarmaConfig,
+  proofUnit: "usd" | "hours" = "usd",
 ): Promise<PublicEntityRecord[]> {
   const res = await db
     .prepare(
       `SELECT
         e.id, e.name, e.website, e.region, e.cohort, e.sector, e.description, e.sources_json, e.created_at,
         a.ratings_count, a.weighted_score, a.bayesian_score, a.tier_id, a.tier_label, a.tier_tone,
-        a.criteria_averages_json, a.proof_cycle_year, a.proof_display_range, a.proof_growth_pct,
-        a.proof_percentile, a.proof_verified, a.quadrant_id, a.visibility_status, a.updated_at
+        a.criteria_averages_json,
+        COALESCE(u.cycle_year, a.proof_cycle_year) AS proof_cycle_year,
+        COALESCE(u.display_range, a.proof_display_range) AS proof_display_range,
+        COALESCE(u.growth_pct, a.proof_growth_pct) AS proof_growth_pct,
+        COALESCE(u.percentile, a.proof_percentile) AS proof_percentile,
+        CASE WHEN u.target_id IS NOT NULL THEN 1 ELSE a.proof_verified END AS proof_verified,
+        a.quadrant_id, a.visibility_status, a.updated_at
       FROM entities e
       LEFT JOIN entity_aggregates a ON a.target_id = e.id
+      LEFT JOIN proof_unit_standings u ON u.target_id = e.id AND u.proof_unit = ?
       ORDER BY LOWER(e.name) ASC, e.id ASC`,
     )
+    .bind(proofUnit)
     .all<JoinedEntityRow>();
 
   const minPublic = karmaConfig.minPublicRatings;
+  const isHoursRange = (range: string | null | undefined): boolean =>
+    Boolean(range && range.endsWith(" hrs"));
 
   return res.results.map((row) => {
     const ratingsCount = row.ratings_count ?? 0;
@@ -637,7 +647,12 @@ export async function getPublicDirectory(
         }
       : null;
 
+    const unitMatches =
+      proofUnit === "hours"
+        ? isHoursRange(row.proof_display_range)
+        : !isHoursRange(row.proof_display_range);
     const proof: PublicProofView | null =
+      unitMatches &&
       row.proof_verified === 1 &&
       row.proof_cycle_year !== null &&
       row.proof_display_range !== null &&
@@ -797,7 +812,7 @@ export async function writePublicSnapshotToR2(
   karmaConfig: KarmaConfig,
   nowIso: string,
 ): Promise<void> {
-  const entities = await getPublicDirectory(env.DB, karmaConfig);
+  const entities = await getPublicDirectory(env.DB, karmaConfig, resolveWorkerProofUnit(env.TOPIC));
   const directoryPayload = buildDirectoryPayload(env, entities, nowIso);
   const statsPayload = buildStatsPayload(env, entities, karmaConfig, nowIso);
 

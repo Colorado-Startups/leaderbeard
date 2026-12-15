@@ -105,7 +105,9 @@ async function loadPublicDatasetFromD1(
   nowIso: string,
   endpointUrl: string,
 ): Promise<LeaderbeardDataset> {
-  const publicEntities = await getPublicDirectory(db, karmaConfig);
+  const validTopic: TopicKind = resolveWorkerTopic(env.TOPIC);
+  const proofUnit = resolveWorkerProofUnit(validTopic);
+  const publicEntities = await getPublicDirectory(db, karmaConfig, proofUnit);
   const ratingsRes = await db
     .prepare("SELECT target_id, score, criteria_json, verified_at FROM verified_ratings")
     .all<VerifiedRatingRow>();
@@ -120,8 +122,6 @@ async function loadPublicDatasetFromD1(
     sources: e.sources,
   }));
 
-  const validTopic: TopicKind = resolveWorkerTopic(env.TOPIC);
-  const proofUnit = resolveWorkerProofUnit(validTopic);
   const proofConfig =
     validTopic === "mentors"
       ? {

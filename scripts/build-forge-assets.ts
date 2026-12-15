@@ -8,21 +8,17 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
 const KIT_BASE = "node_modules/@colorado-startups/character-kit";
+const KIT_WORKER_PROTOCOL_ID = `${KIT_BASE}/packages/worker/protocol-constants.mjs`;
 
 const PACKAGE_ALIASES: Readonly<Record<string, string>> = {
   "@colorado-startups/character-kit/registry": `${KIT_BASE}/registry/index.mjs`,
-  "@colorado-startups/character-kit/worker": `${KIT_BASE}/packages/worker/index.mjs`,
+  "@colorado-startups/character-kit/worker": KIT_WORKER_PROTOCOL_ID,
 };
 
 const BROWSER_MODULES: readonly string[] = [
   `${KIT_BASE}/registry/ai-clients.json`,
   `${KIT_BASE}/registry/index.mjs`,
-  `${KIT_BASE}/packages/worker/headers.mjs`,
-  `${KIT_BASE}/packages/worker/gates.mjs`,
-  `${KIT_BASE}/packages/worker/auth.mjs`,
-  `${KIT_BASE}/packages/worker/mcp.mjs`,
-  `${KIT_BASE}/packages/worker/server-card.mjs`,
-  `${KIT_BASE}/packages/worker/index.mjs`,
+  KIT_WORKER_PROTOCOL_ID,
   "src/types.ts",
   "src/tiers.ts",
   "src/scoring.ts",
@@ -60,8 +56,25 @@ export function bundleModulesToIife(
   missingLabel = "browser",
 ): string {
   const moduleEntries = moduleIds.map((modId) => {
-    const absPath = join(repoRoot, modId);
-    const source = readFileSync(absPath, "utf8");
+    let source: string;
+    if (modId === KIT_WORKER_PROTOCOL_ID) {
+      const mcpRaw = readFileSync(join(repoRoot, KIT_BASE, "packages/worker/mcp.mjs"), "utf8");
+      const startMarker = "export const SUPPORTED_PROTOCOL_VERSIONS";
+      const endMarker = "export const DUAL_SPEC_PROTOCOL_VERSIONS";
+      const startIdx = mcpRaw.indexOf(startMarker);
+      const endStartIdx = mcpRaw.indexOf(endMarker);
+      if (startIdx < 0 || endStartIdx < 0) {
+        throw new Error("Could not locate MCP protocol constant exports in @colorado-startups/character-kit/packages/worker/mcp.mjs");
+      }
+      const closeIdx = mcpRaw.indexOf("]);", endStartIdx);
+      if (closeIdx < 0) {
+        throw new Error("Could not locate end of DUAL_SPEC_PROTOCOL_VERSIONS in @colorado-startups/character-kit/packages/worker/mcp.mjs");
+      }
+      source = mcpRaw.slice(startIdx, closeIdx + 3);
+    } else {
+      const absPath = join(repoRoot, modId);
+      source = readFileSync(absPath, "utf8");
+    }
     const cjs = transpileModuleToCjs(source, modId);
     return `${JSON.stringify(modId)}: function(require, module, exports) {\n${cjs}\n}`;
   });
