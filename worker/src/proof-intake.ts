@@ -112,10 +112,10 @@ export async function handleProofIntake(
   await env.DB
     .prepare(
       `INSERT INTO proof_submissions (
-        id, target_id, cycle_year, amount_usd, amount_hours, growth_pct, private_notes, submitted_at, published_at, purge_after, verified
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 0)`,
+        id, target_id, cycle_year, amount_usd, amount_hours, proof_unit, growth_pct, private_notes, submitted_at, published_at, purge_after, verified
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 0)`,
     )
-    .bind(submissionId, targetId, cycleYear, amountUsd, amountHours, growthPct, privateNotes, nowIso)
+    .bind(submissionId, targetId, cycleYear, amountUsd, amountHours, proofUnit, growthPct, privateNotes, nowIso)
     .run();
 
   const displayRange =

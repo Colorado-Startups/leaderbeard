@@ -282,6 +282,7 @@ interface ProofDbRow {
   readonly cycle_year: number;
   readonly amount_usd: number;
   readonly amount_hours: number | null;
+  readonly proof_unit: "usd" | "hours" | null;
   readonly growth_pct: number | null;
   readonly private_notes: string;
   readonly submitted_at: string;
@@ -338,17 +339,20 @@ export async function recomputeAggregates(
   const publicKarmaByTarget = new Map(karmaResult.entries.map((e) => [e.targetId, e]));
   const gatedSet = new Set(karmaResult.gatedTargetIds);
 
+  const proofUnit = options.proofUnit ?? "usd";
   const proofRes = await db
     .prepare(
-      "SELECT id, target_id, cycle_year, amount_usd, amount_hours, growth_pct, private_notes, submitted_at, published_at, purge_after, verified FROM proof_submissions WHERE verified = 1 AND published_at IS NOT NULL ORDER BY cycle_year DESC, submitted_at DESC",
+      "SELECT id, target_id, cycle_year, amount_usd, amount_hours, proof_unit, growth_pct, private_notes, submitted_at, published_at, purge_after, verified FROM proof_submissions WHERE verified = 1 AND published_at IS NOT NULL ORDER BY cycle_year DESC, submitted_at DESC",
     )
     .all<ProofDbRow>();
 
   const latestProofByTarget = new Map<string, RawProofSubmission>();
   for (const row of proofRes.results) {
     if (!allowedIds.has(row.target_id) || latestProofByTarget.has(row.target_id)) continue;
+    const rowUnit = row.proof_unit ?? "usd";
+    if (rowUnit !== proofUnit) continue;
     if (
-      options.proofUnit === "hours" &&
+      proofUnit === "hours" &&
       (row.amount_hours === null ||
         row.amount_hours === undefined ||
         !Number.isFinite(row.amount_hours) ||
@@ -371,30 +375,39 @@ export async function recomputeAggregates(
     });
   }
 
-  const existingProofRes = await db
+  const unitStandingsRes = await db
+    .prepare(
+      "SELECT target_id, cycle_year AS proof_cycle_year, display_range AS proof_display_range, growth_pct AS proof_growth_pct, percentile AS proof_percentile FROM proof_unit_standings WHERE proof_unit = ?",
+    )
+    .bind(proofUnit)
+    .all<Omit<ExistingAggregateProofRow, "proof_verified">>();
+  const existingProofByTarget = new Map<string, ExistingAggregateProofRow>();
+  for (const row of unitStandingsRes.results) {
+    existingProofByTarget.set(row.target_id, { ...row, proof_verified: 1 });
+  }
+
+  const existingAggRes = await db
     .prepare(
       "SELECT target_id, proof_cycle_year, proof_display_range, proof_growth_pct, proof_percentile, proof_verified FROM entity_aggregates",
     )
     .all<ExistingAggregateProofRow>();
-  const existingProofByTarget = new Map(existingProofRes.results.map((r) => [r.target_id, r]));
-
-  // Only re-rank Proof percentiles when a newly published submission is not yet materialized
-  // (or switches USD vs hours unit); staggered 90-day raw purges never alter matching standings.
-  const proofUnit = options.proofUnit ?? "usd";
   const isHoursRange = (range: string | null | undefined): boolean =>
     Boolean(range && range.endsWith(" hrs"));
-  const existingMatchesUnit = (row?: ExistingAggregateProofRow): boolean =>
-    Boolean(
-      row &&
-        row.proof_verified === 1 &&
-        (proofUnit === "hours"
-          ? isHoursRange(row.proof_display_range)
-          : !isHoursRange(row.proof_display_range)),
-    );
+  for (const row of existingAggRes.results) {
+    if (
+      !existingProofByTarget.has(row.target_id) &&
+      row.proof_verified === 1 &&
+      (proofUnit === "hours" ? isHoursRange(row.proof_display_range) : !isHoursRange(row.proof_display_range))
+    ) {
+      existingProofByTarget.set(row.target_id, row);
+    }
+  }
 
+  // Only re-rank Proof percentiles when a newly published submission is not yet materialized
+  // for this unit; staggered 90-day raw purges never alter matching standings.
   const hasUnmaterializedProof = [...latestProofByTarget.entries()].some(([targetId, sub]) => {
     const existing = existingProofByTarget.get(targetId);
-    return !existingMatchesUnit(existing) || existing?.proof_cycle_year !== sub.cycleYear;
+    return existing?.proof_verified !== 1 || existing.proof_cycle_year !== sub.cycleYear;
   });
   const proofStandings = hasUnmaterializedProof
     ? buildPublicProofStandings(
@@ -416,7 +429,7 @@ export async function recomputeAggregates(
 
     const liveProof = proofByTarget.get(targetId) ?? null;
     const preservedProof = existingProofByTarget.get(targetId);
-    const preservedMatches = existingMatchesUnit(preservedProof);
+    const preservedMatches = preservedProof?.proof_verified === 1;
 
     const proofCycleYear =
       liveProof?.cycleYear ?? (preservedMatches ? preservedProof!.proof_cycle_year : null);
@@ -430,6 +443,56 @@ export async function recomputeAggregates(
 
     const quadrantId = classifyQuadrant(proofPercentile, publicKarma?.bayesianScore ?? null);
     const updatedAt = latestByTarget.get(targetId) ?? nowIso;
+
+    if (liveProof) {
+      statements.push(
+        db
+          .prepare(
+            `INSERT INTO proof_unit_standings (
+              target_id, proof_unit, cycle_year, display_range, growth_pct, percentile, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(target_id, proof_unit) DO UPDATE SET
+              cycle_year = excluded.cycle_year,
+              display_range = excluded.display_range,
+              growth_pct = excluded.growth_pct,
+              percentile = excluded.percentile,
+              updated_at = excluded.updated_at`,
+          )
+          .bind(
+            targetId,
+            proofUnit,
+            liveProof.cycleYear,
+            liveProof.displayRange,
+            liveProof.growthPct,
+            liveProof.proofPercentile,
+            updatedAt,
+          ),
+      );
+    } else if (
+      preservedMatches &&
+      preservedProof &&
+      preservedProof.proof_cycle_year !== null &&
+      preservedProof.proof_display_range !== null &&
+      preservedProof.proof_percentile !== null
+    ) {
+      statements.push(
+        db
+          .prepare(
+            `INSERT OR IGNORE INTO proof_unit_standings (
+              target_id, proof_unit, cycle_year, display_range, growth_pct, percentile, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .bind(
+            targetId,
+            proofUnit,
+            preservedProof.proof_cycle_year,
+            preservedProof.proof_display_range,
+            preservedProof.proof_growth_pct,
+            preservedProof.proof_percentile,
+            updatedAt,
+          ),
+      );
+    }
 
     statements.push(
       db

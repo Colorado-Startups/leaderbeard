@@ -1005,8 +1005,8 @@ test("mentors topic persists amountHours in D1, serves hours bands via MCP & /di
   sqlite
     .prepare(
       `INSERT INTO proof_submissions (
-        id, target_id, cycle_year, amount_usd, amount_hours, growth_pct, private_notes, submitted_at, published_at, purge_after, verified
-      ) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, 1)`,
+        id, target_id, cycle_year, amount_usd, amount_hours, proof_unit, growth_pct, private_notes, submitted_at, published_at, purge_after, verified
+      ) VALUES (?, ?, ?, ?, ?, 'hours', NULL, ?, ?, ?, ?, 1)`,
     )
     .run(
       "ps-mentor-secondary",
@@ -1062,4 +1062,31 @@ test("mentors topic persists amountHours in D1, serves hours bands via MCP & /di
   const forgeHtml = await handler.fetch(new Request("https://leaderbeard.example/forge"), env).then((r) => r.text());
   assert.ok(forgeHtml.includes('<div class="value">Mentors</div>'));
   assert.ok(forgeHtml.includes('data-topic="mentors"'));
+
+  // Purge expired raw hours submissions, then switch to usd and back: neither leaks hours as $0-$10K nor loses purged USD standings
+  sqlite
+    .prepare("UPDATE proof_submissions SET purge_after = '2026-12-11T10:00:00.000Z'")
+    .run();
+  await recomputeAggregates(env.DB, buildWorkerKarmaConfig(env), "2026-12-11T12:00:00.000Z", {
+    proofUnit: "usd",
+  });
+  const usdDirWhileHoursLive = (await handler
+    .fetch(new Request("https://leaderbeard.example/directory.json"), { ...env, TOPIC: "startups" })
+    .then((r) => r.json())) as DirectoryPayload;
+  // Seeded mesa-water-tech USD standing ($10K to $200K) stays intact, while hours-only clear-creek-bio never becomes $0 to $10K
+  assert.equal(
+    usdDirWhileHoursLive.entities.find((e) => e.id === "mesa-water-tech")?.proof?.displayRange,
+    "$10K to $200K",
+  );
+  assert.equal(usdDirWhileHoursLive.entities.find((e) => e.id === "clear-creek-bio")?.proof, null);
+
+  // Switch back to hours and purge raw submissions: previously materialized hours standings stay intact
+  await handler.scheduled({ cron: "0 3 * * *", scheduledTime: Date.parse("2026-12-11T12:00:00.000Z"), noRetry() {} }, env);
+  const hoursAfterPurge = (await handler
+    .fetch(new Request("https://leaderbeard.example/directory.json"), env)
+    .then((r) => r.json())) as DirectoryPayload;
+  assert.equal(
+    hoursAfterPurge.entities.find((e) => e.id === "pikes-peak-cloud")?.proof?.displayRange,
+    "100 to 250 hrs",
+  );
 });
