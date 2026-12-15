@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Emits MCP configs for all 13+ AI Desktops while blocking .cn and PRC-hosted domains.
 
+import { assertSafePublicUrl, buildZip } from "@colorado-startups/character-kit/pack";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -36,6 +37,7 @@ export function packagePlugins(options: { endpointUrl?: string; outDir?: string;
   }
 
   if (options.outDir) {
+    assertSafePublicUrl(endpointUrl);
     mkdirSync(options.outDir, { recursive: true });
     for (const surface of surfaces) {
       writeFileSync(join(options.outDir, surface.filename), surface.content, "utf8");
@@ -54,7 +56,15 @@ export function packagePlugins(options: { endpointUrl?: string; outDir?: string;
         filename: s.filename,
       })),
     };
-    writeFileSync(join(options.outDir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
+    const manifestJson = `${JSON.stringify(manifest, null, 2)}\n`;
+    writeFileSync(join(options.outDir, "manifest.json"), manifestJson, "utf8");
+    writeFileSync(
+      join(options.outDir, "leaderbeard-mcp-clients.zip"),
+      buildZip([
+        ...surfaces.map((s) => ({ path: s.filename, content: s.content })),
+        { path: "manifest.json", content: manifestJson },
+      ]),
+    );
   }
 
   return {
