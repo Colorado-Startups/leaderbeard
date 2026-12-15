@@ -11,18 +11,11 @@ const KIT_BASE = "node_modules/@colorado-startups/character-kit";
 
 const PACKAGE_ALIASES: Readonly<Record<string, string>> = {
   "@colorado-startups/character-kit/registry": `${KIT_BASE}/registry/index.mjs`,
-  "@colorado-startups/character-kit/worker": `${KIT_BASE}/packages/worker/index.mjs`,
 };
 
 const BROWSER_MODULES: readonly string[] = [
   `${KIT_BASE}/registry/ai-clients.json`,
   `${KIT_BASE}/registry/index.mjs`,
-  `${KIT_BASE}/packages/worker/headers.mjs`,
-  `${KIT_BASE}/packages/worker/gates.mjs`,
-  `${KIT_BASE}/packages/worker/auth.mjs`,
-  `${KIT_BASE}/packages/worker/mcp.mjs`,
-  `${KIT_BASE}/packages/worker/server-card.mjs`,
-  `${KIT_BASE}/packages/worker/index.mjs`,
   "src/types.ts",
   "src/tiers.ts",
   "src/scoring.ts",
