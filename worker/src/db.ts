@@ -378,11 +378,23 @@ export async function recomputeAggregates(
     .all<ExistingAggregateProofRow>();
   const existingProofByTarget = new Map(existingProofRes.results.map((r) => [r.target_id, r]));
 
-  // Only re-rank Proof percentiles when a newly published submission is not yet materialized;
-  // staggered 90-day raw purges must never alter already-published standings.
+  // Only re-rank Proof percentiles when a newly published submission is not yet materialized
+  // (or switches USD vs hours unit); staggered 90-day raw purges never alter matching standings.
+  const proofUnit = options.proofUnit ?? "usd";
+  const isHoursRange = (range: string | null | undefined): boolean =>
+    Boolean(range && range.endsWith(" hrs"));
+  const existingMatchesUnit = (row?: ExistingAggregateProofRow): boolean =>
+    Boolean(
+      row &&
+        row.proof_verified === 1 &&
+        (proofUnit === "hours"
+          ? isHoursRange(row.proof_display_range)
+          : !isHoursRange(row.proof_display_range)),
+    );
+
   const hasUnmaterializedProof = [...latestProofByTarget.entries()].some(([targetId, sub]) => {
     const existing = existingProofByTarget.get(targetId);
-    return existing?.proof_verified !== 1 || existing.proof_cycle_year !== sub.cycleYear;
+    return !existingMatchesUnit(existing) || existing?.proof_cycle_year !== sub.cycleYear;
   });
   const proofStandings = hasUnmaterializedProof
     ? buildPublicProofStandings(
@@ -404,16 +416,17 @@ export async function recomputeAggregates(
 
     const liveProof = proofByTarget.get(targetId) ?? null;
     const preservedProof = existingProofByTarget.get(targetId);
+    const preservedMatches = existingMatchesUnit(preservedProof);
 
     const proofCycleYear =
-      liveProof?.cycleYear ?? (preservedProof?.proof_verified === 1 ? preservedProof.proof_cycle_year : null);
+      liveProof?.cycleYear ?? (preservedMatches ? preservedProof!.proof_cycle_year : null);
     const proofDisplayRange =
-      liveProof?.displayRange ?? (preservedProof?.proof_verified === 1 ? preservedProof.proof_display_range : null);
+      liveProof?.displayRange ?? (preservedMatches ? preservedProof!.proof_display_range : null);
     const proofGrowthPct =
-      liveProof?.growthPct ?? (preservedProof?.proof_verified === 1 ? preservedProof.proof_growth_pct : null);
+      liveProof?.growthPct ?? (preservedMatches ? preservedProof!.proof_growth_pct : null);
     const proofPercentile =
-      liveProof?.proofPercentile ?? (preservedProof?.proof_verified === 1 ? preservedProof.proof_percentile : null);
-    const proofVerified = liveProof || preservedProof?.proof_verified === 1 ? 1 : 0;
+      liveProof?.proofPercentile ?? (preservedMatches ? preservedProof!.proof_percentile : null);
+    const proofVerified = liveProof || preservedMatches ? 1 : 0;
 
     const quadrantId = classifyQuadrant(proofPercentile, publicKarma?.bayesianScore ?? null);
     const updatedAt = latestByTarget.get(targetId) ?? nowIso;

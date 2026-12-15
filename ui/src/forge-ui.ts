@@ -766,7 +766,7 @@ export function renderForgeDocument(
   <style>${cssText}</style>
 </head>
 <body>
-  <div id="forge-root">${renderForgeMarkup(state)}</div>
+  <div id="forge-root" data-topic="${escapeHtml(state.selectedTopic)}" data-community-name="${escapeHtml(state.communityName)}" data-site-url="${escapeHtml(state.siteUrl)}" data-mcp-url="${escapeHtml(state.mcpEndpointUrl)}">${renderForgeMarkup(state)}</div>
   ${scriptTag}
 </body>
 </html>`;

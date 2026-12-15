@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Pure state model, 6 Topic Blueprints, Balatro Synergy Deck, 2D Quadrant simulator,
+// Pure state model, 7 Topic Blueprints, Balatro Synergy Deck, 2D Quadrant simulator,
 // 3 Audit Boss Battles, and Anvil Seal verification for Leaderbeard Forge of Standings.
 
 import {
@@ -1004,7 +1004,10 @@ export function runBossBattle(
   const nowIso = "2026-06-01T00:00:00.000Z";
 
   if (bossId === "phantom-ledger") {
-    const standings = buildPublicProofStandings(submissions);
+    const standings = buildPublicProofStandings(
+      submissions,
+      state.proofUnit === "hours" ? { unit: "hours" } : undefined,
+    );
     const tamperedStandings = state.bosses.faults.phantomLedger && standings[0]
       ? [{ ...standings[0], displayRange: `private-vault-note-${standings[0].targetId}` }]
       : standings;

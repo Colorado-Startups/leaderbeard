@@ -1019,7 +1019,7 @@ test("mentors topic persists amountHours in D1, serves hours bands via MCP & /di
       "2026-12-11T12:00:00.000Z",
       "2027-03-11T12:00:00.000Z",
     );
-  sqlite.prepare("DELETE FROM entity_aggregates").run();
+  // Recompute against seeded USD entity_aggregates without deleting rows: USD rows must clear under hours unit
   await recomputeAggregates(env.DB, buildWorkerKarmaConfig(env), "2026-12-11T12:00:00.000Z", {
     proofUnit: "hours",
   });
@@ -1034,6 +1034,10 @@ test("mentors topic persists amountHours in D1, serves hours bands via MCP & /di
   assert.equal(clearCreek?.proof?.displayRange, "25 to 50 hrs");
   const mesa = dirRes.entities.find((e) => e.id === "mesa-water-tech");
   assert.equal(mesa?.proof, null);
+
+  const homeHtml = await handler.fetch(new Request("https://leaderbeard.example/"), env).then((r) => r.text());
+  assert.ok(homeHtml.includes('name="amountHours"'));
+  assert.ok(homeHtml.includes('data-proof-unit="hours"'));
 
   const mcpRes = await handler.fetch(
     new Request("https://leaderbeard.example/mcp", {
@@ -1057,4 +1061,5 @@ test("mentors topic persists amountHours in D1, serves hours bands via MCP & /di
 
   const forgeHtml = await handler.fetch(new Request("https://leaderbeard.example/forge"), env).then((r) => r.text());
   assert.ok(forgeHtml.includes('<div class="value">Mentors</div>'));
+  assert.ok(forgeHtml.includes('data-topic="mentors"'));
 });

@@ -80,7 +80,13 @@ export function createWorkerHandler(deps: WorkerDeps = {}): WorkerHandler {
         if (request.method === "GET" && url.pathname === "/") {
           const entities = await getPublicDirectory(env.DB, karmaConfig);
           const stats = buildStatsPayload(env, entities, karmaConfig, nowIso);
-          const html = renderLeaderboardHtml(entities, stats, karmaConfig, env.TURNSTILE_SITE_KEY);
+          const html = renderLeaderboardHtml(
+            entities,
+            stats,
+            karmaConfig,
+            env.TURNSTILE_SITE_KEY,
+            resolveWorkerProofUnit(env.TOPIC),
+          );
           return new Response(html, {
             status: 200,
             headers: {

@@ -222,4 +222,35 @@ test("strict light-only palette, zero forbidden tokens, and fresh worker/src/for
   assert.ok(mockRoot.innerHTML.includes("Q0: Forge Lit"));
   assert.ok(listeners.has("click"));
   assert.ok(listeners.has("input"));
+
+  // Verify data-topic="mentors" hydrates via FORGE_CLIENT_JS without reverting to startups
+  const mentorAttrs: Record<string, string> = {
+    "data-topic": "mentors",
+    "data-community-name": "Colorado Mentors Hub",
+    "data-site-url": "https://mentors.example",
+    "data-mcp-url": "https://mentors.example/mcp",
+  };
+  const mockMentorRoot = {
+    innerHTML: "",
+    getAttribute(key: string) {
+      return mentorAttrs[key] ?? null;
+    },
+    addEventListener() {},
+    removeEventListener() {},
+    querySelector() {
+      return null;
+    },
+  };
+  vm.runInNewContext(clientJs, {
+    URL,
+    TextEncoder,
+    TextDecoder,
+    navigator: {},
+    document: {
+      getElementById(id: string) {
+        return id === "forge-root" ? mockMentorRoot : null;
+      },
+    },
+  });
+  assert.ok(mockMentorRoot.innerHTML.includes('<div class="value">Mentors</div>'));
 });
