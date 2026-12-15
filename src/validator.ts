@@ -111,9 +111,9 @@ export function runValidatorSelfTest(): void {
     siteUrl: "https://example.org",
     keeperName: "Leaderbeard",
     proof: {
-      metricName: "3-Year Community Support",
+      metricName: "Past-Year Community Support",
       unit: "usd",
-      rollingYears: 3,
+      rollingYears: 1,
       intakeMonth: "March",
       revealMonth: "April",
       rawPurgeDays: 90,

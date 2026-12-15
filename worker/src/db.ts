@@ -14,6 +14,7 @@ import type {
   QuadrantId,
   RatingTier,
   RawProofSubmission,
+  TopicKind,
   VisibilityMode,
 } from "../../src/types.ts";
 
@@ -190,6 +191,26 @@ export interface DirectoryPayload {
 export const AI_DISCLOSURE =
   "Leaderbeard is an AI agent and open-source leaderboard engine run by Colorado Startups.";
 
+const VALID_TOPICS: ReadonlySet<TopicKind> = new Set([
+  "startups",
+  "investors",
+  "sponsors",
+  "mentors",
+  "nonprofits",
+  "open-source",
+  "custom",
+]);
+
+/** Resolves a validated TopicKind from Worker environment configuration. */
+export function resolveWorkerTopic(topicRaw: string | undefined): TopicKind {
+  return topicRaw && VALID_TOPICS.has(topicRaw as TopicKind) ? (topicRaw as TopicKind) : "startups";
+}
+
+/** Resolves whether a Worker topic tracks hours (#) or USD ($) for Proof standings. */
+export function resolveWorkerProofUnit(topicRaw: string | undefined): "usd" | "hours" {
+  return resolveWorkerTopic(topicRaw) === "mentors" ? "hours" : "usd";
+}
+
 export function buildWorkerKarmaConfig(env: Pick<WorkerEnv, "VISIBILITY_MODE">): KarmaConfig {
   const mode: VisibilityMode = env.VISIBILITY_MODE === "full-public" ? "full-public" : "top-public";
   return {
@@ -260,6 +281,7 @@ interface ProofDbRow {
   readonly target_id: string;
   readonly cycle_year: number;
   readonly amount_usd: number;
+  readonly amount_hours: number | null;
   readonly growth_pct: number | null;
   readonly private_notes: string;
   readonly submitted_at: string;
@@ -282,6 +304,7 @@ export async function recomputeAggregates(
   db: D1Database,
   karmaConfig: KarmaConfig,
   nowIso: string = new Date().toISOString(),
+  options: { readonly proofUnit?: "usd" | "hours" } = {},
 ): Promise<void> {
   const entitiesRes = await db.prepare("SELECT id FROM entities ORDER BY id ASC").all<{ id: string }>();
   const entityIds = entitiesRes.results.map((r) => r.id);
@@ -317,18 +340,28 @@ export async function recomputeAggregates(
 
   const proofRes = await db
     .prepare(
-      "SELECT id, target_id, cycle_year, amount_usd, growth_pct, private_notes, submitted_at, published_at, purge_after, verified FROM proof_submissions WHERE verified = 1 AND published_at IS NOT NULL ORDER BY cycle_year DESC, submitted_at DESC",
+      "SELECT id, target_id, cycle_year, amount_usd, amount_hours, growth_pct, private_notes, submitted_at, published_at, purge_after, verified FROM proof_submissions WHERE verified = 1 AND published_at IS NOT NULL ORDER BY cycle_year DESC, submitted_at DESC",
     )
     .all<ProofDbRow>();
 
   const latestProofByTarget = new Map<string, RawProofSubmission>();
   for (const row of proofRes.results) {
     if (!allowedIds.has(row.target_id) || latestProofByTarget.has(row.target_id)) continue;
+    if (
+      options.proofUnit === "hours" &&
+      (row.amount_hours === null ||
+        row.amount_hours === undefined ||
+        !Number.isFinite(row.amount_hours) ||
+        row.amount_hours < 0)
+    ) {
+      continue;
+    }
     latestProofByTarget.set(row.target_id, {
       id: row.id,
       targetId: row.target_id,
       cycleYear: row.cycle_year,
       amountUsd: row.amount_usd,
+      ...(row.amount_hours !== null && row.amount_hours !== undefined ? { amountHours: row.amount_hours } : {}),
       growthPct: row.growth_pct,
       privateNotes: row.private_notes,
       submittedAt: row.submitted_at,
@@ -352,7 +385,10 @@ export async function recomputeAggregates(
     return existing?.proof_verified !== 1 || existing.proof_cycle_year !== sub.cycleYear;
   });
   const proofStandings = hasUnmaterializedProof
-    ? buildPublicProofStandings([...latestProofByTarget.values()])
+    ? buildPublicProofStandings(
+        [...latestProofByTarget.values()],
+        options.proofUnit ? { unit: options.proofUnit } : undefined,
+      )
     : [];
   const proofByTarget = new Map(proofStandings.map((p) => [p.targetId, p]));
 

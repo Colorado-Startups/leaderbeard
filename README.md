@@ -49,6 +49,7 @@ npx tsc --noEmit
 
 - [Public Project Board #38](https://github.com/orgs/Colorado-Startups/projects/38)
 - [Visual Wiki](docs/wiki/Home.md)
+- [Cloudflare D1 + Turnstile Smoke Guide](docs/d1-turnstile-smoke-guide.md)
 
 ## Contributing & AI Disclosure
 

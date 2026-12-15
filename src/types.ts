@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Core types for Leaderbeard: Directory, 3-Year Proof ($), Community Karma, and 2D Quadrants.
+// Core types for Leaderbeard: Directory, Past-Year Proof ($ or # hours), Community Karma, and 2D Quadrants.
 
 export type TopicKind = "startups" | "investors" | "sponsors" | "mentors" | "nonprofits" | "open-source" | "custom";
 export type VisibilityMode = "top-public" | "full-public";

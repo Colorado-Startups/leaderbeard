@@ -135,7 +135,7 @@ export function renderQuadrantSimulatorSvg(sim: QuadrantSimulationResult): strin
       <text x="${midX + 10}" y="${padTop + 18}" font-size="11" font-weight="700" fill="#15803d">Community Champions (${sim.quadrantCounts["community-champions"]})</text>
       <text x="${padLeft + 10}" y="${padTop + plotH - 10}" font-size="11" font-weight="700" fill="#475569">Directory Only (${sim.quadrantCounts["directory-only"]})</text>
       <text x="${midX + 10}" y="${padTop + plotH - 10}" font-size="11" font-weight="700" fill="#b45309">High Proof, Building Karma (${sim.quadrantCounts["high-proof-building-karma"]})</text>
-      <text x="${padLeft + plotW / 2}" y="${height - 10}" text-anchor="middle" font-size="12" font-weight="700" fill="#001970">3-Year Proof ($) Percentile</text>
+      <text x="${padLeft + plotW / 2}" y="${height - 10}" text-anchor="middle" font-size="12" font-weight="700" fill="#001970">Past-Year Proof Percentile</text>
       <text x="16" y="${padTop + plotH / 2}" text-anchor="middle" transform="rotate(-90 16 ${padTop + plotH / 2})" font-size="12" font-weight="700" fill="#001970">Bayesian Karma (1.0 to 5.0)</text>
       ${pointsSvg}
     </svg>
@@ -415,7 +415,7 @@ function renderQuestQ3(state: ForgeState): string {
           <input type="text" data-text-field="githubRepo" value="${escapeHtml(state.githubRepo)}" maxlength="120" />
         </label>
         <label class="text-field">
-          3-Year Proof Metric Name
+          Past-Year Proof Metric Name
           <input type="text" data-text-field="proofMetricName" value="${escapeHtml(state.proofMetricName)}" maxlength="120" />
         </label>
       </div>

@@ -239,9 +239,9 @@ export const DEFAULT_LEADERBEARD_DATASET: LeaderbeardDataset = {
     siteUrl: "https://coloradostartups.org",
     keeperName: "Leaderbeard",
     proof: {
-      metricName: "3-Year Verified Revenue & Funding Growth",
+      metricName: "Past-Year Verified Revenue & Funding Activity",
       unit: "usd_and_pct",
-      rollingYears: 3,
+      rollingYears: 1,
       intakeMonth: "March",
       revealMonth: "April",
       rawPurgeDays: 90,

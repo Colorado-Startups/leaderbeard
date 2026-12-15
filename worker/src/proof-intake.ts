@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Private D1 Proof ($) intake vault and 90-day raw submission purge handler.
 
-import { formatProofRangeUsd, selectExpiredProofIds } from "../../src/proof.ts";
+import { formatProofRangeHours, formatProofRangeUsd, selectExpiredProofIds } from "../../src/proof.ts";
 import type { RawProofSubmission } from "../../src/types.ts";
-import { entityExists, type D1Database, type WorkerEnv } from "./db.ts";
+import { entityExists, resolveWorkerProofUnit, type D1Database, type WorkerEnv } from "./db.ts";
 import { verifyTurnstileToken, type FetchLike } from "./ratings.ts";
 
 interface ProofVaultRow {
@@ -11,6 +11,7 @@ interface ProofVaultRow {
   readonly target_id: string;
   readonly cycle_year: number;
   readonly amount_usd: number;
+  readonly amount_hours: number | null;
   readonly growth_pct: number | null;
   readonly private_notes: string;
   readonly submitted_at: string;
@@ -51,8 +52,26 @@ export async function handleProofIntake(
     return Response.json({ ok: false, error: "cycleYear must be an integer between 2020 and 2035." }, { status: 400 });
   }
 
-  const amountUsd = record["amountUsd"];
-  if (typeof amountUsd !== "number" || !Number.isFinite(amountUsd) || amountUsd < 0) {
+  const proofUnit = resolveWorkerProofUnit(env.TOPIC);
+  const rawHours = record["amountHours"];
+  let amountHours: number | null = null;
+  if (rawHours !== undefined && rawHours !== null) {
+    if (typeof rawHours !== "number" || !Number.isFinite(rawHours) || rawHours < 0) {
+      return Response.json({ ok: false, error: "amountHours must be a nonnegative number." }, { status: 400 });
+    }
+    amountHours = rawHours;
+  } else if (proofUnit === "hours") {
+    return Response.json({ ok: false, error: "amountHours must be a nonnegative number." }, { status: 400 });
+  }
+
+  const rawUsd = record["amountUsd"];
+  let amountUsd = 0;
+  if (rawUsd !== undefined && rawUsd !== null) {
+    if (typeof rawUsd !== "number" || !Number.isFinite(rawUsd) || rawUsd < 0) {
+      return Response.json({ ok: false, error: "amountUsd must be a nonnegative number." }, { status: 400 });
+    }
+    amountUsd = rawUsd;
+  } else if (proofUnit !== "hours") {
     return Response.json({ ok: false, error: "amountUsd must be a nonnegative number." }, { status: 400 });
   }
 
@@ -93,11 +112,16 @@ export async function handleProofIntake(
   await env.DB
     .prepare(
       `INSERT INTO proof_submissions (
-        id, target_id, cycle_year, amount_usd, growth_pct, private_notes, submitted_at, published_at, purge_after, verified
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, 0)`,
+        id, target_id, cycle_year, amount_usd, amount_hours, growth_pct, private_notes, submitted_at, published_at, purge_after, verified
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 0)`,
     )
-    .bind(submissionId, targetId, cycleYear, amountUsd, growthPct, privateNotes, nowIso)
+    .bind(submissionId, targetId, cycleYear, amountUsd, amountHours, growthPct, privateNotes, nowIso)
     .run();
+
+  const displayRange =
+    proofUnit === "hours" && amountHours !== null
+      ? formatProofRangeHours(amountHours)
+      : formatProofRangeUsd(amountUsd);
 
   return Response.json(
     {
@@ -106,7 +130,7 @@ export async function handleProofIntake(
       targetId,
       cycleYear,
       status: "stored_in_private_vault",
-      displayRange: formatProofRangeUsd(amountUsd),
+      displayRange,
       rawPurgeDays: 90,
     },
     { status: 201 },
@@ -126,7 +150,7 @@ export async function purgeExpiredProofSubmissions(
 ): Promise<PurgeSummary> {
   const rowsRes = await db
     .prepare(
-      `SELECT id, target_id, cycle_year, amount_usd, growth_pct, private_notes, submitted_at, published_at, purge_after, verified
+      `SELECT id, target_id, cycle_year, amount_usd, amount_hours, growth_pct, private_notes, submitted_at, published_at, purge_after, verified
        FROM proof_submissions
        WHERE purge_after IS NOT NULL OR published_at IS NOT NULL`,
     )
@@ -137,6 +161,7 @@ export async function purgeExpiredProofSubmissions(
     targetId: r.target_id,
     cycleYear: r.cycle_year,
     amountUsd: r.amount_usd,
+    ...(r.amount_hours !== null && r.amount_hours !== undefined ? { amountHours: r.amount_hours } : {}),
     growthPct: r.growth_pct,
     privateNotes: r.private_notes,
     submittedAt: r.submitted_at,
