@@ -39,7 +39,10 @@ function quadrantBadgeClass(quadrant: QuadrantId): string {
   }
 }
 
-function renderQuadrantSvg(entities: readonly PublicEntityRecord[]): string {
+function renderQuadrantSvg(
+  entities: readonly PublicEntityRecord[],
+  proofUnit: "usd" | "hours" = "usd",
+): string {
   const width = 560;
   const height = 320;
   const padLeft = 56;
@@ -81,8 +84,9 @@ function renderQuadrantSvg(entities: readonly PublicEntityRecord[]): string {
     })
     .join("");
 
+  const unitAria = proofUnit === "hours" ? "Hours" : "Dollar";
   return `
-    <svg viewBox="0 0 ${width} ${height}" class="quadrant-svg" role="img" aria-label="2D Proof Dollar vs Community Karma Quadrant">
+    <svg viewBox="0 0 ${width} ${height}" class="quadrant-svg" role="img" aria-label="2D Proof ${unitAria} vs Community Karma Quadrant">
       <rect x="${padLeft}" y="${padTop}" width="${plotW / 2}" height="${karmaThresholdY - padTop}" fill="#eff6ff" />
       <rect x="${midX}" y="${padTop}" width="${plotW / 2}" height="${karmaThresholdY - padTop}" fill="#f0fdf4" />
       <rect x="${padLeft}" y="${karmaThresholdY}" width="${plotW / 2}" height="${padTop + plotH - karmaThresholdY}" fill="#f8fafc" />
@@ -94,14 +98,18 @@ function renderQuadrantSvg(entities: readonly PublicEntityRecord[]): string {
       <text x="${midX + 10}" y="${padTop + 18}" font-size="11" font-weight="700" fill="#15803d">Community Champions</text>
       <text x="${padLeft + 10}" y="${padTop + plotH - 10}" font-size="11" font-weight="700" fill="#475569">Directory Only</text>
       <text x="${midX + 10}" y="${padTop + plotH - 10}" font-size="11" font-weight="700" fill="#b45309">High Proof, Building Karma</text>
-      <text x="${padLeft + plotW / 2}" y="${height - 10}" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">3-Year Proof ($) Percentile</text>
+      <text x="${padLeft + plotW / 2}" y="${height - 10}" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">Past-Year Proof Percentile</text>
       <text x="16" y="${padTop + plotH / 2}" text-anchor="middle" transform="rotate(-90 16 ${padTop + plotH / 2})" font-size="12" font-weight="600" fill="#334155">Bayesian Karma (1.0 to 5.0)</text>
       ${points}
     </svg>
-    <p class="muted">Plotted ${plottedEntities.length} entities with both verified Proof ($) and public Karma; ${unplottedCount} entities remain unplotted while collecting quorum, single-pillar, or member-gated.</p>`;
+    <p class="muted">Plotted ${plottedEntities.length} entities with both verified Proof and public Karma; ${unplottedCount} entities remain unplotted while collecting quorum, single-pillar, or member-gated.</p>`;
 }
 
-function renderLeagueTable(title: string, rows: readonly LeagueRow[]): string {
+function renderLeagueTable(
+  title: string,
+  rows: readonly LeagueRow[],
+  unitBadge = "$",
+): string {
   const body = rows
     .map(
       (row) => `
@@ -125,7 +133,7 @@ function renderLeagueTable(title: string, rows: readonly LeagueRow[]): string {
               <th>League</th>
               <th class="num">Entities</th>
               <th class="num">Quorum Met</th>
-              <th class="num">Proof ($)</th>
+              <th class="num">Proof (${unitBadge})</th>
               <th class="num">Avg Public Karma</th>
             </tr>
           </thead>
@@ -180,7 +188,10 @@ export function renderLeaderboardHtml(
   stats: StatsPayload,
   karmaConfig: KarmaConfig,
   turnstileSiteKey?: string,
+  proofUnit: "usd" | "hours" = "usd",
 ): string {
+  const isHours = proofUnit === "hours";
+  const unitBadge = isHours ? "# hours" : "$";
   const cleanSiteKey = turnstileSiteKey?.trim() ?? "";
   const turnstileScriptHtml = cleanSiteKey
     ? '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>'
@@ -211,7 +222,7 @@ export function renderLeaderboardHtml(
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="light only" />
-  <meta name="description" content="Verified community directory, 3-year Proof ($) rankings, and Bayesian Community Karma standings by Leaderbeard." />
+  <meta name="description" content="Verified community directory, past-year Proof rankings, and Bayesian Community Karma standings by Leaderbeard." />
   <link rel="icon" href="/favicon.ico" type="image/svg+xml" />
   <title>${escapeHtml(stats.communityName)} | Leaderbeard</title>
   <style>
@@ -435,7 +446,7 @@ export function renderLeaderboardHtml(
         <div class="kpi-value">${stats.totals.publicKarmaEntities}</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Verified Proof ($)</div>
+        <div class="kpi-label">Verified Proof (${unitBadge})</div>
         <div class="kpi-value">${stats.totals.verifiedProofEntities}</div>
       </div>
       <div class="kpi-card">
@@ -449,8 +460,8 @@ export function renderLeaderboardHtml(
     </section>
 
     <section class="card">
-      <h2>2D Proof ($) x Community Karma Quadrant</h2>
-      ${renderQuadrantSvg(entities)}
+      <h2>2D Proof (${unitBadge}) x Community Karma Quadrant</h2>
+      ${renderQuadrantSvg(entities, proofUnit)}
       <div class="quadrant-summary">
         <div class="quadrant-box"><strong>Community Champions</strong>: ${stats.quadrants["community-champions"]}</div>
         <div class="quadrant-box"><strong>Beloved Emerging</strong>: ${stats.quadrants["beloved-emerging"]}</div>
@@ -460,19 +471,19 @@ export function renderLeaderboardHtml(
     </section>
 
     <section class="grid-2">
-      ${renderLeagueTable("Region Leagues", stats.regionLeagues)}
-      ${renderLeagueTable("Cohort Leagues", stats.cohortLeagues)}
+      ${renderLeagueTable("Region Leagues", stats.regionLeagues, unitBadge)}
+      ${renderLeagueTable("Cohort Leagues", stats.cohortLeagues, unitBadge)}
     </section>
 
     <section class="card">
-      <h2>Directory A-Z, Proof ($), Karma &amp; Quorum Progress Shields</h2>
+      <h2>Directory A-Z, Proof (${unitBadge}), Karma &amp; Quorum Progress Shields</h2>
       <p class="muted">Bayesian prior C = ${stats.quorum.priorMean.toFixed(1)}, shrinkage m = ${stats.quorum.bayesianM}, ${stats.quorum.halfLifeMonths}-month half-life, quorum ${stats.quorum.minPublicRatings}/5, ${stats.quorum.visibilityMode} gating, ${stats.quorum.rawPurgeDays}-day raw Proof purge.</p>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
               <th>Entity (A-Z)</th>
-              <th>3-Year Proof ($)</th>
+              <th>Past-Year Proof (${unitBadge})</th>
               <th>Community Karma</th>
               <th>Quorum Shield</th>
               <th>2D Quadrant</th>
@@ -506,9 +517,9 @@ export function renderLeaderboardHtml(
       </div>
 
       <div class="card">
-        <h2>Private 3-Year Proof ($) Intake Vault</h2>
-        <p class="muted">Submitted USD figures stay in the private D1 vault and purge automatically 90 days after publication.</p>
-        <form id="proof-form" method="post" action="/api/proof-intake">
+        <h2>Private Past-Year Proof (${unitBadge}) Intake Vault</h2>
+        <p class="muted">Submitted ${isHours ? "hour" : "USD"} figures stay in the private D1 vault and purge automatically 90 days after publication.</p>
+        <form id="proof-form" method="post" action="/api/proof-intake" data-proof-unit="${proofUnit}">
           <label>
             Organization
             <select name="targetId" required>${entityOptionsHtml}</select>
@@ -517,14 +528,21 @@ export function renderLeaderboardHtml(
             Cycle Year
             <input type="number" name="cycleYear" min="2020" max="2035" value="2026" required />
           </label>
-          <label>
-            Verified 3-Year USD Total (Private Vault Only)
+          ${
+            isHours
+              ? `<label>
+            Verified Past-Year Mentored Hours (Private Vault Only)
+            <input type="number" name="amountHours" min="0" step="any" value="50" required />
+          </label>`
+              : `<label>
+            Verified Past-Year USD Total (Private Vault Only)
             <input type="number" name="amountUsd" min="0" step="any" value="500000" required />
           </label>
           <label>
-            3-Year Growth Percentage (Optional)
+            Past-Year Growth Percentage (Optional)
             <input type="number" name="growthPct" step="any" value="85" />
-          </label>
+          </label>`
+          }
           <label>
             Private Steward Notes (Purged at 90 Days)
             <textarea name="privateNotes" rows="2" maxlength="2000" placeholder="Verification reference for steward review."></textarea>
@@ -581,19 +599,23 @@ export function renderLeaderboardHtml(
       proofForm.addEventListener("submit", async (event) => {
         event.preventDefault();
         const fd = new FormData(proofForm);
+        const unit = proofForm.dataset.proofUnit === "hours" ? "hours" : "usd";
         const rawGrowth = String(fd.get("growthPct") || "").trim();
         const token = fd.get("cf-turnstile-response") || fd.get("turnstileToken");
+        const payload = {
+          targetId: fd.get("targetId"),
+          cycleYear: Number(fd.get("cycleYear")),
+          ...(unit === "hours"
+            ? { amountHours: Number(fd.get("amountHours")) }
+            : { amountUsd: Number(fd.get("amountUsd")) }),
+          growthPct: rawGrowth === "" ? null : Number(rawGrowth),
+          privateNotes: fd.get("privateNotes"),
+          turnstileToken: token
+        };
         const res = await fetch("/api/proof-intake", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            targetId: fd.get("targetId"),
-            cycleYear: Number(fd.get("cycleYear")),
-            amountUsd: Number(fd.get("amountUsd")),
-            growthPct: rawGrowth === "" ? null : Number(rawGrowth),
-            privateNotes: fd.get("privateNotes"),
-            turnstileToken: token
-          })
+          body: JSON.stringify(payload)
         });
         const data = await res.json();
         proofStatus.textContent = data.ok

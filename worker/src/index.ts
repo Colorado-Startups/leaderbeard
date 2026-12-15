@@ -10,6 +10,8 @@ import {
   buildWorkerKarmaConfig,
   getPublicDirectory,
   recomputeAggregates,
+  resolveWorkerProofUnit,
+  resolveWorkerTopic,
   writePublicSnapshotToR2,
   type ExecutionContext,
   type ScheduledController,
@@ -76,9 +78,16 @@ export function createWorkerHandler(deps: WorkerDeps = {}): WorkerHandler {
         }
 
         if (request.method === "GET" && url.pathname === "/") {
-          const entities = await getPublicDirectory(env.DB, karmaConfig);
+          const proofUnit = resolveWorkerProofUnit(env.TOPIC);
+          const entities = await getPublicDirectory(env.DB, karmaConfig, proofUnit);
           const stats = buildStatsPayload(env, entities, karmaConfig, nowIso);
-          const html = renderLeaderboardHtml(entities, stats, karmaConfig, env.TURNSTILE_SITE_KEY);
+          const html = renderLeaderboardHtml(
+            entities,
+            stats,
+            karmaConfig,
+            env.TURNSTILE_SITE_KEY,
+            proofUnit,
+          );
           return new Response(html, {
             status: 200,
             headers: {
@@ -101,7 +110,7 @@ export function createWorkerHandler(deps: WorkerDeps = {}): WorkerHandler {
         }
 
         if (request.method === "GET" && url.pathname === "/forge") {
-          const baseState = createInitialForgeState("startups");
+          const baseState = createInitialForgeState(resolveWorkerTopic(env.TOPIC));
           const siteUrl = env.SITE_URL ?? baseState.siteUrl;
           const mcpEndpointUrl = resolveSafeMcpEndpointUrl(request.url, env);
           const forgeHtml = renderForgeDocument(
@@ -141,12 +150,20 @@ export function createWorkerHandler(deps: WorkerDeps = {}): WorkerHandler {
         }
 
         if (request.method === "GET" && url.pathname === "/directory.json") {
-          const entities = await getPublicDirectory(env.DB, karmaConfig);
+          const entities = await getPublicDirectory(
+            env.DB,
+            karmaConfig,
+            resolveWorkerProofUnit(env.TOPIC),
+          );
           return jsonWithHeaders(buildDirectoryPayload(env, entities, nowIso));
         }
 
         if (request.method === "GET" && url.pathname === "/stats.json") {
-          const entities = await getPublicDirectory(env.DB, karmaConfig);
+          const entities = await getPublicDirectory(
+            env.DB,
+            karmaConfig,
+            resolveWorkerProofUnit(env.TOPIC),
+          );
           return jsonWithHeaders(buildStatsPayload(env, entities, karmaConfig, nowIso));
         }
 
@@ -178,7 +195,9 @@ export function createWorkerHandler(deps: WorkerDeps = {}): WorkerHandler {
       const karmaConfig = buildWorkerKarmaConfig(env);
 
       const purge = await purgeExpiredProofSubmissions(env.DB, nowIso);
-      await recomputeAggregates(env.DB, karmaConfig, nowIso);
+      await recomputeAggregates(env.DB, karmaConfig, nowIso, {
+        proofUnit: resolveWorkerProofUnit(env.TOPIC),
+      });
 
       const isWeeklyMonday =
         new Date(controller.scheduledTime).getUTCDay() === 1 ||

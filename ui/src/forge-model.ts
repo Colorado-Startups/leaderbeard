@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Pure state model, 6 Topic Blueprints, Balatro Synergy Deck, 2D Quadrant simulator,
+// Pure state model, 7 Topic Blueprints, Balatro Synergy Deck, 2D Quadrant simulator,
 // 3 Audit Boss Battles, and Anvil Seal verification for Leaderbeard Forge of Standings.
 
 import {
@@ -226,12 +226,12 @@ export const TOPIC_BLUEPRINTS: readonly TopicBlueprint[] = [
     id: "startups",
     label: "Startups",
     title: "Startups Leaderboard",
-    subtitle: "3-Year revenue and funding Proof ($) paired with 7-criterion founder Karma.",
+    subtitle: "Past-year revenue, fundraising, and cost Proof ($) paired with 7-criterion founder Karma.",
     keeperName: "Ascendus",
     coreRegisterOnly: false,
     defaultSlug: "colorado-startups-showcase",
     defaultCommunityName: "Colorado Startups Showcase",
-    proofMetricName: "3-Year Verified Revenue & Funding Growth",
+    proofMetricName: "Past-Year Verified Revenue, Funding & Costs",
     proofUnit: "usd_and_pct",
     criteria: [
       { id: "product_innovation", label: "Product Innovation & Craft", weight: 0.2 },
@@ -248,12 +248,12 @@ export const TOPIC_BLUEPRINTS: readonly TopicBlueprint[] = [
     id: "investors",
     label: "Investors",
     title: "Investors Leaderboard",
-    subtitle: "Colorado-HQ capital deployed Proof ($) and founder-experience Karma.",
+    subtitle: "Past-year Colorado-HQ capital invested Proof ($) and founder-experience Karma.",
     keeperName: "Venturus",
     coreRegisterOnly: false,
     defaultSlug: "colorado-investors-directory",
     defaultCommunityName: "Colorado Investors Directory",
-    proofMetricName: "3-Year Verified Colorado-HQ Capital Deployed",
+    proofMetricName: "Past-Year Verified Colorado-HQ Capital Invested",
     proofUnit: "usd",
     criteria: [
       { id: "founder_friendliness", label: "Founder Friendliness & Terms", weight: 0.2 },
@@ -270,12 +270,12 @@ export const TOPIC_BLUEPRINTS: readonly TopicBlueprint[] = [
     id: "sponsors",
     label: "Sponsors",
     title: "Sponsors Leaderboard",
-    subtitle: "Core-register UI tracking community sponsor receipts and zero-spam Karma.",
+    subtitle: "Core-register UI tracking past-year sponsor dollars and zero-spam Karma.",
     keeperName: "Sponsorus",
     coreRegisterOnly: true,
     defaultSlug: "colorado-sponsors-register",
     defaultCommunityName: "Colorado Sponsors Register",
-    proofMetricName: "3-Year Verified Community Sponsor Dollars",
+    proofMetricName: "Past-Year Verified Community Sponsor Dollars",
     proofUnit: "usd",
     criteria: [
       { id: "founder_value", label: "Direct Founder Value & Perks", weight: 0.2 },
@@ -289,15 +289,37 @@ export const TOPIC_BLUEPRINTS: readonly TopicBlueprint[] = [
     samples: makeSamples("sponsor", "Legal & Advisory", "Cloud Hosting"),
   },
   {
+    id: "mentors",
+    label: "Mentors",
+    title: "Mentors Leaderboard",
+    subtitle: "Past-year mentored hours Proof (#) paired with 7-criterion founder-impact Karma.",
+    keeperName: "Mentorus",
+    coreRegisterOnly: false,
+    defaultSlug: "colorado-mentors-leaderboard",
+    defaultCommunityName: "Colorado Mentors Leaderboard",
+    proofMetricName: "Past-Year Verified Mentored Hours",
+    proofUnit: "hours",
+    criteria: [
+      { id: "actionable_candor", label: "Actionable Guidance & Candor", weight: 0.2 },
+      { id: "founder_respect", label: "Founder Agency & Respect", weight: 0.15 },
+      { id: "follow_through", label: "Session Follow-Through", weight: 0.15 },
+      { id: "world_impact", label: "Impact, Goodwill & Benefit to the World", weight: 0.2 },
+      { id: "domain_depth", label: "Operating & Domain Depth", weight: 0.1 },
+      { id: "network_generosity", label: "No-Strings Introductions", weight: 0.1 },
+      { id: "equitable_access", label: "Equitable Office-Hours Access", weight: 0.1 },
+    ],
+    samples: makeSamples("mentor", "Product & GTM", "Deep Tech Mentoring"),
+  },
+  {
     id: "nonprofits",
     label: "Nonprofits",
     title: "Nonprofits & Civic Hubs",
-    subtitle: "Program impact hours or grants paired with equitable access Karma.",
+    subtitle: "Past-year program impact hours or grants paired with equitable access Karma.",
     keeperName: "Leaderbeard",
     coreRegisterOnly: false,
     defaultSlug: "colorado-nonprofits-hub",
     defaultCommunityName: "Colorado Civic & Nonprofit Hub",
-    proofMetricName: "3-Year Verified Program Impact Hours or Grants",
+    proofMetricName: "Past-Year Verified Program Impact Hours or Grants",
     proofUnit: "usd_or_hours",
     criteria: [
       { id: "program_outcomes", label: "Measurable Community Outcomes", weight: 0.25 },
@@ -312,12 +334,12 @@ export const TOPIC_BLUEPRINTS: readonly TopicBlueprint[] = [
     id: "open-source",
     label: "Open Source",
     title: "Open-Source Projects",
-    subtitle: "Verified maintainer releases paired with welcoming review Karma.",
+    subtitle: "Past-year verified maintainer releases paired with welcoming review Karma.",
     keeperName: "Leaderbeard",
     coreRegisterOnly: false,
     defaultSlug: "colorado-open-source-index",
     defaultCommunityName: "Colorado Open-Source Index",
-    proofMetricName: "3-Year Verified Maintainer Releases & Contributor Growth",
+    proofMetricName: "Past-Year Verified Maintainer Releases & Contributor Lines",
     proofUnit: "count",
     criteria: [
       { id: "code_quality", label: "Reliability & Documentation Craft", weight: 0.25 },
@@ -332,12 +354,12 @@ export const TOPIC_BLUEPRINTS: readonly TopicBlueprint[] = [
     id: "custom",
     label: "Custom",
     title: "Custom Community Leaderboard",
-    subtitle: "Editable 5-criterion rubric and flexible 3-year Proof metric.",
+    subtitle: "Editable 5-criterion rubric and flexible past-year Proof metric.",
     keeperName: "Leaderbeard",
     coreRegisterOnly: false,
     defaultSlug: "custom-community-board",
     defaultCommunityName: "Custom Community Leaderboard",
-    proofMetricName: "3-Year Verified Proof Metric",
+    proofMetricName: "Past-Year Verified Proof Metric",
     proofUnit: "custom",
     criteria: [
       { id: "quality", label: "Craft & Quality", weight: 0.25 },
@@ -523,7 +545,7 @@ export function createInitialForgeState(topic: TopicKind = "startups"): ForgeSta
     selectedSurfaceId: AI_SURFACE_IDS[0],
     proofMetricName: bp.proofMetricName,
     proofUnit: bp.proofUnit,
-    rollingYears: 3,
+    rollingYears: 1,
     intakeMonth: "March",
     revealMonth: "April",
     rawPurgeDays: 90,
@@ -784,7 +806,7 @@ export function buildLeaderboardConfigFromState(state: ForgeState): LeaderboardC
     keeperName: state.keeperName.trim() || "Leaderbeard",
     ...(state.coreRegisterOnly ? { coreRegisterOnly: true } : {}),
     proof: {
-      metricName: state.proofMetricName.trim() || "3-Year Verified Proof",
+      metricName: state.proofMetricName.trim() || "Past-Year Verified Proof",
       unit: state.proofUnit,
       rollingYears: state.rollingYears,
       intakeMonth: state.intakeMonth,
@@ -851,6 +873,7 @@ function buildSimulatedData(state: ForgeState): {
         targetId: sample.entity.id,
         cycleYear: 2026,
         amountUsd: sample.proofAmountUsd,
+        ...(state.proofUnit === "hours" ? { amountHours: Math.max(10, Math.round(sample.proofAmountUsd / 10_000)) } : {}),
         growthPct: sample.proofGrowthPct,
         privateNotes: `private-vault-note-${sample.entity.id}`,
         submittedAt: "2026-03-10T00:00:00.000Z",
@@ -905,7 +928,10 @@ export function simulateQuadrant(state: ForgeState): QuadrantSimulationResult {
     halfLifeMonths: state.shields.recencyDecayEnabled ? config.karma.halfLifeMonths : 1200,
   };
 
-  const proofStandings = buildPublicProofStandings(submissions);
+  const proofStandings = buildPublicProofStandings(
+    submissions,
+    state.proofUnit === "hours" ? { unit: "hours" } : undefined,
+  );
   const proofById = new Map(proofStandings.map((p) => [p.targetId, p]));
 
   const allowedIds = new Set(entities.map((e) => e.id));
@@ -978,7 +1004,10 @@ export function runBossBattle(
   const nowIso = "2026-06-01T00:00:00.000Z";
 
   if (bossId === "phantom-ledger") {
-    const standings = buildPublicProofStandings(submissions);
+    const standings = buildPublicProofStandings(
+      submissions,
+      state.proofUnit === "hours" ? { unit: "hours" } : undefined,
+    );
     const tamperedStandings = state.bosses.faults.phantomLedger && standings[0]
       ? [{ ...standings[0], displayRange: `private-vault-note-${standings[0].targetId}` }]
       : standings;
@@ -1026,7 +1055,10 @@ export function runBossBattle(
   }
 
   // Boss 3: Tower of Babel
-  const proofStandings = buildPublicProofStandings(submissions);
+  const proofStandings = buildPublicProofStandings(
+    submissions,
+    state.proofUnit === "hours" ? { unit: "hours" } : undefined,
+  );
   const endpointToProbe = state.bosses.faults.towerOfBabel
     ? "https://relay.example.cn/mcp"
     : state.mcpEndpointUrl;

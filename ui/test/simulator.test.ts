@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Tests for Leaderbeard Forge of Standings: 20% Q0 start, 6 blueprints, Balatro synergy deck,
+// Tests for Leaderbeard Forge of Standings: 20% Q0 start, 7 blueprints, Balatro synergy deck,
 // Live 2D Quadrant simulator, 3 real Audit Bosses, Anvil Seal modal, light-only palette, and asset sync.
 
 import assert from "node:assert/strict";
@@ -37,7 +37,7 @@ import { renderForgeDocument, renderForgeMarkup } from "../src/forge-ui.ts";
 const TEST_DIR = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(TEST_DIR, "../..");
 
-test("Q0 starts at 20% endowed progress with 3.0x Grand Herald Integrity and all 6 blueprints valid", () => {
+test("Q0 starts at 20% endowed progress with 3.0x Grand Herald Integrity and all 7 blueprints valid", () => {
   const initial = createInitialForgeState("startups");
   assert.equal(initial.activeQuest, "q0");
   assert.equal(computeProgressPercent(initial), 20);
@@ -46,7 +46,7 @@ test("Q0 starts at 20% endowed progress with 3.0x Grand Herald Integrity and all
   assert.equal(synergy.activeCount, 6);
   assert.equal(synergy.label, "Grand Herald Integrity");
 
-  assert.equal(TOPIC_BLUEPRINTS.length, 6);
+  assert.equal(TOPIC_BLUEPRINTS.length, 7);
   for (const bp of TOPIC_BLUEPRINTS) {
     const state = selectTopicBlueprint(initial, bp.id);
     assert.equal(state.selectedTopic, bp.id);
@@ -58,6 +58,12 @@ test("Q0 starts at 20% endowed progress with 3.0x Grand Herald Integrity and all
   const sponsors = selectTopicBlueprint(initial, "sponsors");
   assert.equal(sponsors.coreRegisterOnly, true);
   assert.equal(sponsors.keeperName, "Sponsorus");
+
+  const mentors = selectTopicBlueprint(initial, "mentors");
+  assert.equal(mentors.proofUnit, "hours");
+  assert.equal(mentors.keeperName, "Mentorus");
+  const mentorSim = simulateQuadrant(mentors);
+  assert.ok(mentorSim.points.some((p) => p.proofStanding?.displayRange.endsWith("hrs")));
 });
 
 test("Balatro Synergy Deck, weight rebalance, and Live 2D Quadrant Simulator respond to controls", () => {
@@ -216,4 +222,35 @@ test("strict light-only palette, zero forbidden tokens, and fresh worker/src/for
   assert.ok(mockRoot.innerHTML.includes("Q0: Forge Lit"));
   assert.ok(listeners.has("click"));
   assert.ok(listeners.has("input"));
+
+  // Verify data-topic="mentors" hydrates via FORGE_CLIENT_JS without reverting to startups
+  const mentorAttrs: Record<string, string> = {
+    "data-topic": "mentors",
+    "data-community-name": "Colorado Mentors Hub",
+    "data-site-url": "https://mentors.example",
+    "data-mcp-url": "https://mentors.example/mcp",
+  };
+  const mockMentorRoot = {
+    innerHTML: "",
+    getAttribute(key: string) {
+      return mentorAttrs[key] ?? null;
+    },
+    addEventListener() {},
+    removeEventListener() {},
+    querySelector() {
+      return null;
+    },
+  };
+  vm.runInNewContext(clientJs, {
+    URL,
+    TextEncoder,
+    TextDecoder,
+    navigator: {},
+    document: {
+      getElementById(id: string) {
+        return id === "forge-root" ? mockMentorRoot : null;
+      },
+    },
+  });
+  assert.ok(mockMentorRoot.innerHTML.includes('<div class="value">Mentors</div>'));
 });

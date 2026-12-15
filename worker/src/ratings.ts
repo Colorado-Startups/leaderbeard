@@ -3,7 +3,7 @@
 
 import { weightedCriterionScore } from "../../src/scoring.ts";
 import type { KarmaConfig } from "../../src/types.ts";
-import { entityExists, recomputeAggregates, type WorkerEnv } from "./db.ts";
+import { entityExists, recomputeAggregates, resolveWorkerProofUnit, type WorkerEnv } from "./db.ts";
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -207,7 +207,9 @@ async function confirmOneClickToken(
     return Response.json({ ok: false, error: "Verification token has already been used." }, { status: 409 });
   }
 
-  await recomputeAggregates(env.DB, karmaConfig, nowIso);
+  await recomputeAggregates(env.DB, karmaConfig, nowIso, {
+    proofUnit: resolveWorkerProofUnit(env.TOPIC),
+  });
 
   return Response.json({
     ok: true,

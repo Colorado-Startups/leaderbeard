@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// 3-Year Proof ($) projections, 90-day raw-sheet purge, and Boss 1 & Boss 2 audit verifiers.
+// Past-year Proof ($ or # hours) projections, 90-day raw-sheet purge, and Boss 1 & Boss 2 audit verifiers.
 
 import { aggregateCommunityKarma } from "./scoring.ts";
 import type {

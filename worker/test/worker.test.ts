@@ -29,6 +29,10 @@ import { createWorkerHandler, type WorkerHandler } from "../src/index.ts";
 const TEST_DIR = dirname(fileURLToPath(import.meta.url));
 const INIT_SQL = readFileSync(join(TEST_DIR, "../migrations/0001_init.sql"), "utf8");
 const SEED_SQL = readFileSync(join(TEST_DIR, "../migrations/0002_seed_demo.sql"), "utf8");
+const HOURS_MIGRATION_SQL = readFileSync(
+  join(TEST_DIR, "../migrations/0003_proof_amount_hours.sql"),
+  "utf8",
+);
 
 function createSqliteD1Adapter(db: DatabaseSync): D1Database {
   function makeStatement(query: string, bound: unknown[] = []): D1PreparedStatement {
@@ -141,6 +145,7 @@ function createMemoryR2Bucket(): { bucket: R2Bucket; objects: Map<string, string
 
 function setupTestHarness(options: {
   nowIso?: string;
+  topic?: string;
   turnstileSecret?: string;
   emailWebhookUrl?: string;
   allowDemoPreview?: boolean;
@@ -157,6 +162,7 @@ function setupTestHarness(options: {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec(INIT_SQL);
   sqlite.exec(SEED_SQL);
+  sqlite.exec(HOURS_MIGRATION_SQL);
 
   const db = createSqliteD1Adapter(sqlite);
   const { bucket, objects } = createMemoryR2Bucket();
@@ -166,7 +172,7 @@ function setupTestHarness(options: {
     ASSETS_BUCKET: bucket,
     COMMUNITY_NAME: "Colorado Ecosystem Demo",
     SITE_URL: "https://leaderbeard-demo.coloradostartups.workers.dev",
-    TOPIC: "startups",
+    TOPIC: options.topic ?? "startups",
     KEEPER_NAME: "Leaderbeard",
     VISIBILITY_MODE: "top-public",
     TURNSTILE_SECRET_KEY: options.turnstileSecret,
@@ -949,4 +955,166 @@ test("/forge serves light-only Forge Setup UI and /mcp serves dual-spec live D1 
     env,
   );
   assert.equal(unsupportedHeaderRes.status, 400);
+});
+
+test("mentors topic persists amountHours in D1, serves hours bands via MCP & /directory.json, and renders mentors Forge", async () => {
+  const { sqlite, env, handler } = setupTestHarness({
+    topic: "mentors",
+    demoAllowTestTokens: true,
+  });
+
+  // Fresh mentors deployment must never serve seeded USD bands on /directory.json or /mcp before recomputeAggregates runs
+  const coldMentorsDir = (await handler
+    .fetch(new Request("https://leaderbeard.example/directory.json"), env)
+    .then((r) => r.json())) as DirectoryPayload;
+  assert.equal(coldMentorsDir.entities.every((e) => e.proof === null), true);
+  const coldMcpText = await handler
+    .fetch(
+      new Request("https://leaderbeard.example/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 99,
+          method: "tools/call",
+          params: { name: "proof_leaderboard", arguments: {} },
+        }),
+      }),
+      env,
+    )
+    .then((r) => r.text());
+  assert.equal(coldMcpText.includes("$1M to $10M"), false);
+
+  // Missing amountHours returns 400 on mentors topic
+  const missingHoursRes = await handler.fetch(
+    new Request("https://leaderbeard.example/api/proof-intake", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        targetId: "pikes-peak-cloud",
+        cycleYear: 2026,
+        turnstileToken: "valid-demo-turnstile-token",
+      }),
+    }),
+    env,
+  );
+  assert.equal(missingHoursRes.status, 400);
+
+  // Valid mentors amountHours stores row in D1 and returns hours band without leaking exact hours
+  const hoursIntakeRes = await handler.fetch(
+    new Request("https://leaderbeard.example/api/proof-intake", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        targetId: "pikes-peak-cloud",
+        cycleYear: 2026,
+        amountHours: 147,
+        privateNotes: "mentors-private-session-log-77",
+        turnstileToken: "valid-demo-turnstile-token",
+      }),
+    }),
+    env,
+  );
+  assert.equal(hoursIntakeRes.status, 201);
+  const intakeBody = (await hoursIntakeRes.json()) as Record<string, unknown>;
+  assert.equal(intakeBody["displayRange"], "100 to 250 hrs");
+  assert.equal("amountHours" in intakeBody, false);
+
+  // Publish verified mentor proof rows and recompute with unit=hours
+  sqlite
+    .prepare("UPDATE proof_submissions SET verified = 1, published_at = ?, purge_after = ? WHERE id = ?")
+    .run("2026-12-11T12:00:00.000Z", "2027-03-11T12:00:00.000Z", String(intakeBody["id"]));
+  sqlite
+    .prepare(
+      `INSERT INTO proof_submissions (
+        id, target_id, cycle_year, amount_usd, amount_hours, proof_unit, growth_pct, private_notes, submitted_at, published_at, purge_after, verified
+      ) VALUES (?, ?, ?, ?, ?, 'hours', NULL, ?, ?, ?, ?, 1)`,
+    )
+    .run(
+      "ps-mentor-secondary",
+      "clear-creek-bio",
+      2026,
+      0,
+      42,
+      "mentor-private-secondary-log",
+      "2026-12-10T00:00:00.000Z",
+      "2026-12-11T12:00:00.000Z",
+      "2027-03-11T12:00:00.000Z",
+    );
+  // Recompute against seeded USD entity_aggregates without deleting rows: USD rows must clear under hours unit
+  await recomputeAggregates(env.DB, buildWorkerKarmaConfig(env), "2026-12-11T12:00:00.000Z", {
+    proofUnit: "hours",
+  });
+
+  const dirRes = (await handler
+    .fetch(new Request("https://leaderbeard.example/directory.json"), env)
+    .then((r) => r.json())) as DirectoryPayload;
+  const pikes = dirRes.entities.find((e) => e.id === "pikes-peak-cloud");
+  assert.equal(pikes?.proof?.displayRange, "100 to 250 hrs");
+  assert.equal(pikes?.proof?.proofPercentile, 100);
+  const clearCreek = dirRes.entities.find((e) => e.id === "clear-creek-bio");
+  assert.equal(clearCreek?.proof?.displayRange, "25 to 50 hrs");
+  const mesa = dirRes.entities.find((e) => e.id === "mesa-water-tech");
+  assert.equal(mesa?.proof, null);
+
+  const homeHtml = await handler.fetch(new Request("https://leaderbeard.example/"), env).then((r) => r.text());
+  assert.ok(homeHtml.includes('name="amountHours"'));
+  assert.ok(homeHtml.includes('data-proof-unit="hours"'));
+
+  const mcpRes = await handler.fetch(
+    new Request("https://leaderbeard.example/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: "proof_leaderboard", arguments: {} },
+      }),
+    }),
+    env,
+  );
+  assert.equal(mcpRes.status, 200);
+  const mcpText = await mcpRes.text();
+  assert.ok(mcpText.includes("100 to 250 hrs"));
+  assert.ok(mcpText.includes('"unit":"hours"'));
+  assert.equal(mcpText.includes("147"), false);
+  assert.equal(mcpText.includes("mentors-private-session-log-77"), false);
+
+  const forgeHtml = await handler.fetch(new Request("https://leaderbeard.example/forge"), env).then((r) => r.text());
+  assert.ok(forgeHtml.includes('<div class="value">Mentors</div>'));
+  assert.ok(forgeHtml.includes('data-topic="mentors"'));
+
+  // Purge expired raw hours submissions, then switch to usd and back: neither leaks hours as $0-$10K nor loses purged USD standings
+  sqlite
+    .prepare("UPDATE proof_submissions SET purge_after = '2026-12-11T10:00:00.000Z'")
+    .run();
+  await recomputeAggregates(env.DB, buildWorkerKarmaConfig(env), "2026-12-11T12:00:00.000Z", {
+    proofUnit: "usd",
+  });
+  const usdDirWhileHoursLive = (await handler
+    .fetch(new Request("https://leaderbeard.example/directory.json"), { ...env, TOPIC: "startups" })
+    .then((r) => r.json())) as DirectoryPayload;
+  // Seeded mesa-water-tech USD standing ($10K to $200K) stays intact, while hours-only clear-creek-bio never becomes $0 to $10K
+  assert.equal(
+    usdDirWhileHoursLive.entities.find((e) => e.id === "mesa-water-tech")?.proof?.displayRange,
+    "$10K to $200K",
+  );
+  assert.equal(usdDirWhileHoursLive.entities.find((e) => e.id === "clear-creek-bio")?.proof, null);
+
+  // Switch back to hours and purge raw submissions: previously materialized hours standings stay intact (keeping null growthPct instead of falling back to USD growthPct), and switching back to usd preserves seeded USD standings
+  await handler.scheduled({ cron: "0 3 * * *", scheduledTime: Date.parse("2026-12-11T12:00:00.000Z"), noRetry() {} }, env);
+  const hoursAfterPurge = (await handler
+    .fetch(new Request("https://leaderbeard.example/directory.json"), env)
+    .then((r) => r.json())) as DirectoryPayload;
+  const pikesHours = hoursAfterPurge.entities.find((e) => e.id === "pikes-peak-cloud");
+  assert.equal(pikesHours?.proof?.displayRange, "100 to 250 hrs");
+  assert.equal(pikesHours?.proof?.growthPct, null);
+  const usdAfterHoursPurge = (await handler
+    .fetch(new Request("https://leaderbeard.example/directory.json"), { ...env, TOPIC: "startups" })
+    .then((r) => r.json())) as DirectoryPayload;
+  assert.equal(
+    usdAfterHoursPurge.entities.find((e) => e.id === "mesa-water-tech")?.proof?.displayRange,
+    "$10K to $200K",
+  );
 });

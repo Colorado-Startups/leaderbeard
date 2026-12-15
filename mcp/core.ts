@@ -158,8 +158,8 @@ const TOOL_SPECS: Record<
     },
   },
   proof_leaderboard: {
-    title: "Proof ($) Leaderboard",
-    summary: "Query annual 3-year verified Proof ($) range standings with zero private dollar amounts.",
+    title: "Proof ($) / (#) Leaderboard",
+    summary: "Query annual past-year verified Proof range standings with zero private dollar or hour amounts.",
     properties: {
       cycleYear: { type: "integer", minimum: 2020, maximum: 2100, description: "Optional Proof cycle year filter." },
       region: { type: "string", description: "Optional region filter." },
@@ -239,9 +239,9 @@ export const DEFAULT_LEADERBEARD_DATASET: LeaderbeardDataset = {
     siteUrl: "https://coloradostartups.org",
     keeperName: "Leaderbeard",
     proof: {
-      metricName: "3-Year Verified Revenue & Funding Growth",
+      metricName: "Past-Year Verified Revenue & Funding Activity",
       unit: "usd_and_pct",
-      rollingYears: 3,
+      rollingYears: 1,
       intakeMonth: "March",
       revealMonth: "April",
       rawPurgeDays: 90,
@@ -1041,7 +1041,12 @@ export function runBossTowerOfBabel(
       continue;
     }
     const serialized = JSON.stringify(res);
-    if (serialized.includes("privateNotes") || serialized.includes("amountUsd") || /\$9[9]\b/.test(serialized)) {
+    if (
+      serialized.includes("privateNotes") ||
+      serialized.includes("amountUsd") ||
+      serialized.includes("amountHours") ||
+      /\$9[9]\b/.test(serialized)
+    ) {
       findings.push(`Tool ${toolName} leaked restricted field or boundary value.`);
     }
     if (/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(serialized)) {

@@ -20,7 +20,13 @@ import type {
   PublicProofStanding,
   TopicKind,
 } from "../../src/types.ts";
-import { getPublicDirectory, type D1Database, type WorkerEnv } from "./db.ts";
+import {
+  getPublicDirectory,
+  resolveWorkerProofUnit,
+  resolveWorkerTopic,
+  type D1Database,
+  type WorkerEnv,
+} from "./db.ts";
 
 const MCP_CORS_HEADERS: Readonly<Record<string, string>> = {
   "Access-Control-Allow-Origin": "*",
@@ -99,7 +105,9 @@ async function loadPublicDatasetFromD1(
   nowIso: string,
   endpointUrl: string,
 ): Promise<LeaderbeardDataset> {
-  const publicEntities = await getPublicDirectory(db, karmaConfig);
+  const validTopic: TopicKind = resolveWorkerTopic(env.TOPIC);
+  const proofUnit = resolveWorkerProofUnit(validTopic);
+  const publicEntities = await getPublicDirectory(db, karmaConfig, proofUnit);
   const ratingsRes = await db
     .prepare("SELECT target_id, score, criteria_json, verified_at FROM verified_ratings")
     .all<VerifiedRatingRow>();
@@ -114,11 +122,22 @@ async function loadPublicDatasetFromD1(
     sources: e.sources,
   }));
 
+  const proofConfig =
+    validTopic === "mentors"
+      ? {
+          ...DEFAULT_LEADERBEARD_DATASET.config.proof,
+          metricName: "Past-Year Verified Mentored Hours",
+          unit: "hours" as const,
+          rollingYears: 1,
+        }
+      : { ...DEFAULT_LEADERBEARD_DATASET.config.proof };
+
   const proofStandings: PublicProofStanding[] = publicEntities
     .filter((e) => e.proof !== null)
     .map((e) => ({
       targetId: e.id,
       cycleYear: e.proof!.cycleYear,
+      unit: proofUnit,
       displayRange: e.proof!.displayRange,
       growthPct: e.proof!.growthPct,
       proofPercentile: e.proof!.proofPercentile,
@@ -134,15 +153,6 @@ async function loadPublicDatasetFromD1(
   }));
 
   const communityName = env.COMMUNITY_NAME ?? "Colorado Ecosystem Demo";
-  const topicRaw = env.TOPIC;
-  const validTopic: TopicKind =
-    topicRaw === "investors" ||
-    topicRaw === "sponsors" ||
-    topicRaw === "nonprofits" ||
-    topicRaw === "open-source" ||
-    topicRaw === "custom"
-      ? topicRaw
-      : "startups";
 
   const config: LeaderboardConfig = {
     schemaVersion: 1,
@@ -151,7 +161,7 @@ async function loadPublicDatasetFromD1(
     topic: validTopic,
     siteUrl: env.SITE_URL ?? "https://leaderbeard-demo.coloradostartups.workers.dev",
     keeperName: env.KEEPER_NAME ?? "Leaderbeard",
-    proof: { ...DEFAULT_LEADERBEARD_DATASET.config.proof },
+    proof: proofConfig,
     karma: karmaConfig,
   };
 

@@ -14,6 +14,7 @@ import type {
   QuadrantId,
   RatingTier,
   RawProofSubmission,
+  TopicKind,
   VisibilityMode,
 } from "../../src/types.ts";
 
@@ -190,6 +191,26 @@ export interface DirectoryPayload {
 export const AI_DISCLOSURE =
   "Leaderbeard is an AI agent and open-source leaderboard engine run by Colorado Startups.";
 
+const VALID_TOPICS: ReadonlySet<TopicKind> = new Set([
+  "startups",
+  "investors",
+  "sponsors",
+  "mentors",
+  "nonprofits",
+  "open-source",
+  "custom",
+]);
+
+/** Resolves a validated TopicKind from Worker environment configuration. */
+export function resolveWorkerTopic(topicRaw: string | undefined): TopicKind {
+  return topicRaw && VALID_TOPICS.has(topicRaw as TopicKind) ? (topicRaw as TopicKind) : "startups";
+}
+
+/** Resolves whether a Worker topic tracks hours (#) or USD ($) for Proof standings. */
+export function resolveWorkerProofUnit(topicRaw: string | undefined): "usd" | "hours" {
+  return resolveWorkerTopic(topicRaw) === "mentors" ? "hours" : "usd";
+}
+
 export function buildWorkerKarmaConfig(env: Pick<WorkerEnv, "VISIBILITY_MODE">): KarmaConfig {
   const mode: VisibilityMode = env.VISIBILITY_MODE === "full-public" ? "full-public" : "top-public";
   return {
@@ -260,6 +281,8 @@ interface ProofDbRow {
   readonly target_id: string;
   readonly cycle_year: number;
   readonly amount_usd: number;
+  readonly amount_hours: number | null;
+  readonly proof_unit: "usd" | "hours" | null;
   readonly growth_pct: number | null;
   readonly private_notes: string;
   readonly submitted_at: string;
@@ -282,6 +305,7 @@ export async function recomputeAggregates(
   db: D1Database,
   karmaConfig: KarmaConfig,
   nowIso: string = new Date().toISOString(),
+  options: { readonly proofUnit?: "usd" | "hours" } = {},
 ): Promise<void> {
   const entitiesRes = await db.prepare("SELECT id FROM entities ORDER BY id ASC").all<{ id: string }>();
   const entityIds = entitiesRes.results.map((r) => r.id);
@@ -315,20 +339,33 @@ export async function recomputeAggregates(
   const publicKarmaByTarget = new Map(karmaResult.entries.map((e) => [e.targetId, e]));
   const gatedSet = new Set(karmaResult.gatedTargetIds);
 
+  const proofUnit = options.proofUnit ?? "usd";
   const proofRes = await db
     .prepare(
-      "SELECT id, target_id, cycle_year, amount_usd, growth_pct, private_notes, submitted_at, published_at, purge_after, verified FROM proof_submissions WHERE verified = 1 AND published_at IS NOT NULL ORDER BY cycle_year DESC, submitted_at DESC",
+      "SELECT id, target_id, cycle_year, amount_usd, amount_hours, proof_unit, growth_pct, private_notes, submitted_at, published_at, purge_after, verified FROM proof_submissions WHERE verified = 1 AND published_at IS NOT NULL ORDER BY cycle_year DESC, submitted_at DESC",
     )
     .all<ProofDbRow>();
 
   const latestProofByTarget = new Map<string, RawProofSubmission>();
   for (const row of proofRes.results) {
     if (!allowedIds.has(row.target_id) || latestProofByTarget.has(row.target_id)) continue;
+    const rowUnit = row.proof_unit ?? "usd";
+    if (rowUnit !== proofUnit) continue;
+    if (
+      proofUnit === "hours" &&
+      (row.amount_hours === null ||
+        row.amount_hours === undefined ||
+        !Number.isFinite(row.amount_hours) ||
+        row.amount_hours < 0)
+    ) {
+      continue;
+    }
     latestProofByTarget.set(row.target_id, {
       id: row.id,
       targetId: row.target_id,
       cycleYear: row.cycle_year,
       amountUsd: row.amount_usd,
+      ...(row.amount_hours !== null && row.amount_hours !== undefined ? { amountHours: row.amount_hours } : {}),
       growthPct: row.growth_pct,
       privateNotes: row.private_notes,
       submittedAt: row.submitted_at,
@@ -338,21 +375,45 @@ export async function recomputeAggregates(
     });
   }
 
-  const existingProofRes = await db
+  const unitStandingsRes = await db
+    .prepare(
+      "SELECT target_id, cycle_year AS proof_cycle_year, display_range AS proof_display_range, growth_pct AS proof_growth_pct, percentile AS proof_percentile FROM proof_unit_standings WHERE proof_unit = ?",
+    )
+    .bind(proofUnit)
+    .all<Omit<ExistingAggregateProofRow, "proof_verified">>();
+  const existingProofByTarget = new Map<string, ExistingAggregateProofRow>();
+  for (const row of unitStandingsRes.results) {
+    existingProofByTarget.set(row.target_id, { ...row, proof_verified: 1 });
+  }
+
+  const existingAggRes = await db
     .prepare(
       "SELECT target_id, proof_cycle_year, proof_display_range, proof_growth_pct, proof_percentile, proof_verified FROM entity_aggregates",
     )
     .all<ExistingAggregateProofRow>();
-  const existingProofByTarget = new Map(existingProofRes.results.map((r) => [r.target_id, r]));
+  const isHoursRange = (range: string | null | undefined): boolean =>
+    Boolean(range && range.endsWith(" hrs"));
+  for (const row of existingAggRes.results) {
+    if (
+      !existingProofByTarget.has(row.target_id) &&
+      row.proof_verified === 1 &&
+      (proofUnit === "hours" ? isHoursRange(row.proof_display_range) : !isHoursRange(row.proof_display_range))
+    ) {
+      existingProofByTarget.set(row.target_id, row);
+    }
+  }
 
-  // Only re-rank Proof percentiles when a newly published submission is not yet materialized;
-  // staggered 90-day raw purges must never alter already-published standings.
+  // Only re-rank Proof percentiles when a newly published submission is not yet materialized
+  // for this unit; staggered 90-day raw purges never alter matching standings.
   const hasUnmaterializedProof = [...latestProofByTarget.entries()].some(([targetId, sub]) => {
     const existing = existingProofByTarget.get(targetId);
     return existing?.proof_verified !== 1 || existing.proof_cycle_year !== sub.cycleYear;
   });
   const proofStandings = hasUnmaterializedProof
-    ? buildPublicProofStandings([...latestProofByTarget.values()])
+    ? buildPublicProofStandings(
+        [...latestProofByTarget.values()],
+        options.proofUnit ? { unit: options.proofUnit } : undefined,
+      )
     : [];
   const proofByTarget = new Map(proofStandings.map((p) => [p.targetId, p]));
 
@@ -368,19 +429,70 @@ export async function recomputeAggregates(
 
     const liveProof = proofByTarget.get(targetId) ?? null;
     const preservedProof = existingProofByTarget.get(targetId);
+    const preservedMatches = preservedProof?.proof_verified === 1;
 
     const proofCycleYear =
-      liveProof?.cycleYear ?? (preservedProof?.proof_verified === 1 ? preservedProof.proof_cycle_year : null);
+      liveProof?.cycleYear ?? (preservedMatches ? preservedProof!.proof_cycle_year : null);
     const proofDisplayRange =
-      liveProof?.displayRange ?? (preservedProof?.proof_verified === 1 ? preservedProof.proof_display_range : null);
+      liveProof?.displayRange ?? (preservedMatches ? preservedProof!.proof_display_range : null);
     const proofGrowthPct =
-      liveProof?.growthPct ?? (preservedProof?.proof_verified === 1 ? preservedProof.proof_growth_pct : null);
+      liveProof?.growthPct ?? (preservedMatches ? preservedProof!.proof_growth_pct : null);
     const proofPercentile =
-      liveProof?.proofPercentile ?? (preservedProof?.proof_verified === 1 ? preservedProof.proof_percentile : null);
-    const proofVerified = liveProof || preservedProof?.proof_verified === 1 ? 1 : 0;
+      liveProof?.proofPercentile ?? (preservedMatches ? preservedProof!.proof_percentile : null);
+    const proofVerified = liveProof || preservedMatches ? 1 : 0;
 
     const quadrantId = classifyQuadrant(proofPercentile, publicKarma?.bayesianScore ?? null);
     const updatedAt = latestByTarget.get(targetId) ?? nowIso;
+
+    if (liveProof) {
+      statements.push(
+        db
+          .prepare(
+            `INSERT INTO proof_unit_standings (
+              target_id, proof_unit, cycle_year, display_range, growth_pct, percentile, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(target_id, proof_unit) DO UPDATE SET
+              cycle_year = excluded.cycle_year,
+              display_range = excluded.display_range,
+              growth_pct = excluded.growth_pct,
+              percentile = excluded.percentile,
+              updated_at = excluded.updated_at`,
+          )
+          .bind(
+            targetId,
+            proofUnit,
+            liveProof.cycleYear,
+            liveProof.displayRange,
+            liveProof.growthPct,
+            liveProof.proofPercentile,
+            updatedAt,
+          ),
+      );
+    } else if (
+      preservedMatches &&
+      preservedProof &&
+      preservedProof.proof_cycle_year !== null &&
+      preservedProof.proof_display_range !== null &&
+      preservedProof.proof_percentile !== null
+    ) {
+      statements.push(
+        db
+          .prepare(
+            `INSERT OR IGNORE INTO proof_unit_standings (
+              target_id, proof_unit, cycle_year, display_range, growth_pct, percentile, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .bind(
+            targetId,
+            proofUnit,
+            preservedProof.proof_cycle_year,
+            preservedProof.proof_display_range,
+            preservedProof.proof_growth_pct,
+            preservedProof.proof_percentile,
+            updatedAt,
+          ),
+      );
+    }
 
     statements.push(
       db
@@ -460,25 +572,35 @@ interface JoinedEntityRow {
   readonly updated_at: string | null;
 }
 
-/** Reads strictly public, alphabetically ordered directory rows with gating enforced. */
+/** Reads strictly public, alphabetically ordered directory rows with gating and active proofUnit scoping enforced. */
 export async function getPublicDirectory(
   db: D1Database,
   karmaConfig: KarmaConfig,
+  proofUnit: "usd" | "hours" = "usd",
 ): Promise<PublicEntityRecord[]> {
   const res = await db
     .prepare(
       `SELECT
         e.id, e.name, e.website, e.region, e.cohort, e.sector, e.description, e.sources_json, e.created_at,
         a.ratings_count, a.weighted_score, a.bayesian_score, a.tier_id, a.tier_label, a.tier_tone,
-        a.criteria_averages_json, a.proof_cycle_year, a.proof_display_range, a.proof_growth_pct,
-        a.proof_percentile, a.proof_verified, a.quadrant_id, a.visibility_status, a.updated_at
+        a.criteria_averages_json,
+        COALESCE(u.cycle_year, a.proof_cycle_year) AS proof_cycle_year,
+        COALESCE(u.display_range, a.proof_display_range) AS proof_display_range,
+        CASE WHEN u.target_id IS NOT NULL THEN u.growth_pct ELSE a.proof_growth_pct END AS proof_growth_pct,
+        COALESCE(u.percentile, a.proof_percentile) AS proof_percentile,
+        CASE WHEN u.target_id IS NOT NULL THEN 1 ELSE a.proof_verified END AS proof_verified,
+        a.quadrant_id, a.visibility_status, a.updated_at
       FROM entities e
       LEFT JOIN entity_aggregates a ON a.target_id = e.id
+      LEFT JOIN proof_unit_standings u ON u.target_id = e.id AND u.proof_unit = ?
       ORDER BY LOWER(e.name) ASC, e.id ASC`,
     )
+    .bind(proofUnit)
     .all<JoinedEntityRow>();
 
   const minPublic = karmaConfig.minPublicRatings;
+  const isHoursRange = (range: string | null | undefined): boolean =>
+    Boolean(range && range.endsWith(" hrs"));
 
   return res.results.map((row) => {
     const ratingsCount = row.ratings_count ?? 0;
@@ -525,7 +647,12 @@ export async function getPublicDirectory(
         }
       : null;
 
+    const unitMatches =
+      proofUnit === "hours"
+        ? isHoursRange(row.proof_display_range)
+        : !isHoursRange(row.proof_display_range);
     const proof: PublicProofView | null =
+      unitMatches &&
       row.proof_verified === 1 &&
       row.proof_cycle_year !== null &&
       row.proof_display_range !== null &&
@@ -685,7 +812,7 @@ export async function writePublicSnapshotToR2(
   karmaConfig: KarmaConfig,
   nowIso: string,
 ): Promise<void> {
-  const entities = await getPublicDirectory(env.DB, karmaConfig);
+  const entities = await getPublicDirectory(env.DB, karmaConfig, resolveWorkerProofUnit(env.TOPIC));
   const directoryPayload = buildDirectoryPayload(env, entities, nowIso);
   const statsPayload = buildStatsPayload(env, entities, karmaConfig, nowIso);
 
