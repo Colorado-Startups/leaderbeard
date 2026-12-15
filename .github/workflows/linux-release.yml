@@ -8,6 +8,7 @@ on:
   pull_request:
     paths:
       - "desktop-linux/**"
+      - "Dockerfile.linux-build"
       - ".github/workflows/linux-release.yml"
 
 permissions:
@@ -20,7 +21,7 @@ concurrency:
 jobs:
   verify-linux:
     name: verify-linux-desktop
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,7 +54,7 @@ jobs:
 
       - name: Install Node dependencies and build desktop dist
         run: |
-          npm ci
+          npm ci --ignore-scripts
           node desktop-linux/scripts/build-dist.ts
 
       - name: Run TypeScript checks and desktop unit tests
@@ -67,13 +68,20 @@ jobs:
         run: cargo test --manifest-path desktop-linux/src-tauri/Cargo.toml
 
   bundle-linux:
-    name: bundle-appimage-and-deb
+    name: bundle-appimage-and-deb (${{ matrix.arch }})
     needs: verify-linux
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-22.04
-    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -84,60 +92,134 @@ jobs:
           node-version: "24"
           cache: npm
 
-      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
-
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          workspaces: desktop-linux/src-tauri
-
-      - name: Install Linux Tauri system dependencies
+      - name: Build desktop dist assets
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            libwebkit2gtk-4.1-dev \
-            libappindicator3-dev \
-            librsvg2-dev \
-            patchelf \
-            build-essential \
-            curl \
-            wget \
-            file \
-            xdg-utils
+          npm ci --ignore-scripts
+          node desktop-linux/scripts/build-dist.ts
 
-      - name: Install Node dependencies and bundle AppImage + .deb
-        env:
-          APPIMAGE_EXTRACT_AND_RUN: "1"
+      - name: Build Ubuntu 22.04 container image and package AppImage + deb
+        run: docker build -f Dockerfile.linux-build -t "leaderbeard-linux-builder-${{ matrix.arch }}" .
+
+      - name: Run headless deb and AppImage launch smoke checks
         run: |
-          npm ci
-          cd desktop-linux
-          npx --yes @tauri-apps/cli@2.13.0 build --bundles deb,appimage
+          docker run --rm --entrypoint bash "leaderbeard-linux-builder-${{ matrix.arch }}" -lc '
+            set -euo pipefail
+            deb=$(find /workspace/desktop-linux/src-tauri/target/release/bundle/deb -maxdepth 2 -type f -name "*.deb" | head -n 1)
+            test -n "$deb"
+            mkdir -p /tmp/deb-smoke
+            dpkg-deb -x "$deb" /tmp/deb-smoke
+            ver_deb=$(/tmp/deb-smoke/usr/bin/leaderbeard-desktop --version)
+            help_deb=$(/tmp/deb-smoke/usr/bin/leaderbeard-desktop --help)
+            echo "deb --version: $ver_deb"
+            [[ "$ver_deb" == leaderbeard-desktop* ]]
+            [[ "$help_deb" == *"Usage: leaderbeard-desktop"* ]]
 
-      - name: Upload Linux release artifacts
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+            appimg=$(find /workspace/desktop-linux/src-tauri/target/release/bundle/appimage -maxdepth 2 -type f -name "*.AppImage" ! -name "linuxdeploy*.AppImage" ! -name "appimagetool*.AppImage" | head -n 1)
+            test -n "$appimg"
+            mkdir -p /tmp/app-smoke
+            cp "$appimg" /tmp/app-smoke/leaderbeard.AppImage
+            chmod +x /tmp/app-smoke/leaderbeard.AppImage
+            (cd /tmp/app-smoke && APPIMAGE_EXTRACT_AND_RUN=1 ./leaderbeard.AppImage --appimage-extract >/dev/null)
+            ver_app=$(/tmp/app-smoke/squashfs-root/AppRun --version)
+            help_app=$(/tmp/app-smoke/squashfs-root/AppRun --help)
+            echo "AppImage --version: $ver_app"
+            [[ "$ver_app" == leaderbeard-desktop* ]]
+            [[ "$help_app" == *"Usage: leaderbeard-desktop"* ]]
+          '
+
+      - name: Extract AppImage, deb, checksums, and Cargo.lock artifacts
+        run: |
+          set -euo pipefail
+          mkdir -p dist-linux/out
+          cid=$(docker create "leaderbeard-linux-builder-${{ matrix.arch }}")
+          trap 'docker rm -f "$cid" >/dev/null 2>&1 || true' EXIT
+          docker cp "$cid:/workspace/desktop-linux/src-tauri/target/release/bundle" dist-linux/bundle
+          docker cp "$cid:/workspace/desktop-linux/src-tauri/Cargo.lock" "dist-linux/out/Cargo-${{ matrix.arch }}.lock"
+          find dist-linux/bundle/appimage -maxdepth 2 -type f -name '*.AppImage' ! -name 'linuxdeploy*.AppImage' ! -name 'appimagetool*.AppImage' -exec cp -v {} dist-linux/out/ \;
+          find dist-linux/bundle/deb -maxdepth 2 -type f -name '*.deb' -exec cp -v {} dist-linux/out/ \;
+          test -n "$(find dist-linux/out -maxdepth 1 -name '*.AppImage' -print -quit)"
+          test -n "$(find dist-linux/out -maxdepth 1 -name '*.deb' -print -quit)"
+          (cd dist-linux/out && sha256sum -- *.AppImage *.deb > "SHA256SUMS-${{ matrix.arch }}.txt")
+          cat "dist-linux/out/SHA256SUMS-${{ matrix.arch }}.txt"
+          ls -la dist-linux/out/
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: leaderbeard-linux-x86_64
-          path: |
-            desktop-linux/src-tauri/target/release/bundle/deb/*.deb
-            desktop-linux/src-tauri/target/release/bundle/appimage/*.AppImage
+          name: "leaderbeard-linux-${{ matrix.arch }}"
+          path: dist-linux/out/
           if-no-files-found: error
+          retention-days: 30
 
-      - name: Attach AppImage and .deb to GitHub Release on tag
-        if: startsWith(github.ref, 'refs/tags/v')
+  release-assets:
+    name: release-assets
+    needs: bundle-linux
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: leaderbeard-linux-*
+          path: release-assets
+          merge-multiple: false
+
+      - name: Combine checksums and upload release assets safely
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG_NAME: ${{ github.ref_name }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
         run: |
+          set -euo pipefail
+          mkdir -p upload-stage
+          while IFS= read -r -d '' f; do
+            dest="upload-stage/$(basename "$f")"
+            if [ -e "$dest" ]; then
+              echo "::error::Duplicate release bundle filename across architectures: $(basename "$f")"
+              exit 1
+            fi
+            cp -- "$f" "$dest"
+          done < < <(find release-assets -type f \( -name '*.AppImage' -o -name '*.deb' \) -print0)
+          cat release-assets/*/SHA256SUMS-*.txt > upload-stage/SHA256SUMS
+          cd upload-stage
           shopt -s nullglob
-          assets=(
-            desktop-linux/src-tauri/target/release/bundle/deb/*.deb
-            desktop-linux/src-tauri/target/release/bundle/appimage/*.AppImage
-          )
-          if [ ${#assets[@]} -eq 0 ]; then
-            echo "No Linux bundle artifacts found." >&2
+          assets=( *.AppImage *.deb SHA256SUMS )
+          if [ "${#assets[@]}" -eq 0 ]; then
+            echo "::error::No Linux release assets found for $TAG"
             exit 1
           fi
-          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            gh release upload "$TAG_NAME" "${assets[@]}" --clobber
+          if gh api "repos/$REPO/releases/tags/$TAG" >release_body.json 2>release_err.txt; then
+            existing="$(jq -r '.assets[] | "\(.id)\t\(.name)\t\(.state)\t\(.digest // "")"' release_body.json)"
+          elif grep -q 'HTTP 404' release_err.txt; then
+            echo "Release $TAG does not exist yet; creating GitHub Release."
+            gh release create "$TAG" --repo "$REPO" --title "$TAG" --generate-notes
+            existing=""
           else
-            gh release create "$TAG_NAME" "${assets[@]}" --title "Leaderbeard $TAG_NAME" --generate-notes
+            echo "::error::Failed to query release $TAG: $(cat release_err.txt)"
+            exit 1
+          fi
+          rm -f release_body.json release_err.txt
+          to_upload=()
+          for f in "${assets[@]}"; do
+            local_digest="sha256:$(sha256sum "$f" | awk '{print $1}')"
+            asset_row="$(printf '%s\n' "$existing" | awk -F'\t' -v n="$f" '$2 == n { print; exit }')"
+            if [ -n "$asset_row" ]; then
+              IFS=$'\t' read -r asset_id _ asset_state asset_digest <<< "$asset_row"
+              if [ "$asset_state" = "starter" ]; then
+                echo "Deleting incomplete starter asset $f (id=$asset_id) before re-uploading."
+                gh api -X DELETE "repos/$REPO/releases/assets/$asset_id"
+                to_upload+=("$f")
+              elif [ "$asset_digest" = "$local_digest" ]; then
+                echo "Skipping already-uploaded identical asset: $f ($local_digest)"
+              else
+                echo "::error::Release asset $f already exists on $TAG with state='$asset_state' digest='${asset_digest:-unknown}' (expected '$local_digest'); refusing to overwrite."
+                exit 1
+              fi
+            else
+              to_upload+=("$f")
+            fi
+          done
+          if [ "${#to_upload[@]}" -gt 0 ]; then
+            gh release upload "$TAG" "${to_upload[@]}" --repo "$REPO"
           fi

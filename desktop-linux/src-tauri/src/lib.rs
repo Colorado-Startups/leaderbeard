@@ -14,6 +14,34 @@ use tauri_plugin_dialog::DialogExt;
 
 const KEYRING_SERVICE: &str = "org.coloradostartups.leaderbeard";
 
+pub fn handle_cli_args<I, S>(args: I) -> Option<String>
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<str>,
+{
+    for arg in args {
+        match arg.as_ref() {
+            "-V" | "--version" => {
+                return Some(format!(
+                    "{} {}",
+                    env!("CARGO_PKG_NAME"),
+                    env!("CARGO_PKG_VERSION")
+                ));
+            }
+            "-h" | "--help" => {
+                return Some(format!(
+                    "{} {}\n\nUsage: {} [OPTIONS]\n\nOptions:\n  -h, --help     Print help\n  -V, --version  Print version",
+                    env!("CARGO_PKG_NAME"),
+                    env!("CARGO_PKG_VERSION"),
+                    env!("CARGO_PKG_NAME")
+                ));
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
 fn keyring_entry(account: &str) -> Result<keyring::Entry, String> {
     let slot = validate_identifier(account, "keyring account")?;
     keyring::Entry::new(KEYRING_SERVICE, &slot).map_err(|e| format!("Keyring init failed: {e}"))
@@ -104,4 +132,25 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running Leaderbeard desktop application");
+}
+
+#[cfg(test)]
+mod cli_tests {
+    use super::handle_cli_args;
+
+    #[test]
+    fn handles_version_and_help_flags() {
+        let ver = handle_cli_args(["--version"]).expect("expected version output");
+        assert!(ver.starts_with("leaderbeard-desktop "));
+        let short_ver = handle_cli_args(["-V"]).expect("expected -V output");
+        assert_eq!(ver, short_ver);
+
+        let help = handle_cli_args(["--help"]).expect("expected help output");
+        assert!(help.contains("Usage: leaderbeard-desktop"));
+        assert!(help.contains("--version"));
+        assert_eq!(Some(help), handle_cli_args(["-h"]));
+
+        let empty: [&str; 0] = [];
+        assert_eq!(handle_cli_args(empty), None);
+    }
 }
