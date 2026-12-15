@@ -31,4 +31,4 @@ WORKDIR /workspace
 COPY desktop-linux ./desktop-linux
 
 WORKDIR /workspace/desktop-linux
-RUN cargo tauri build --bundles appimage,deb
+RUN cargo tauri build --bundles appimage,deb --config '{"build":{"beforeBuildCommand":""}}'

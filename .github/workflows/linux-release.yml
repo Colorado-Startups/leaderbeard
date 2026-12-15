@@ -189,7 +189,17 @@ jobs:
             echo "::error::No Linux release assets found for $TAG"
             exit 1
           fi
-          existing="$(gh api "repos/$REPO/releases/tags/$TAG" --jq '.assets[] | "\(.id)\t\(.name)\t\(.state)\t\(.digest // "")"')"
+          if gh api "repos/$REPO/releases/tags/$TAG" >release_body.json 2>release_err.txt; then
+            existing="$(jq -r '.assets[] | "\(.id)\t\(.name)\t\(.state)\t\(.digest // "")"' release_body.json)"
+          elif grep -q 'HTTP 404' release_err.txt; then
+            echo "Release $TAG does not exist yet; creating GitHub Release."
+            gh release create "$TAG" --repo "$REPO" --title "$TAG" --generate-notes
+            existing=""
+          else
+            echo "::error::Failed to query release $TAG: $(cat release_err.txt)"
+            exit 1
+          fi
+          rm -f release_body.json release_err.txt
           to_upload=()
           for f in "${assets[@]}"; do
             local_digest="sha256:$(sha256sum "$f" | awk '{print $1}')"
