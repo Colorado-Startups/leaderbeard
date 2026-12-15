@@ -1102,15 +1102,14 @@ test("mentors topic persists amountHours in D1, serves hours bands via MCP & /di
   );
   assert.equal(usdDirWhileHoursLive.entities.find((e) => e.id === "clear-creek-bio")?.proof, null);
 
-  // Switch back to hours and purge raw submissions: previously materialized hours standings stay intact, and switching back to usd preserves seeded USD standings
+  // Switch back to hours and purge raw submissions: previously materialized hours standings stay intact (keeping null growthPct instead of falling back to USD growthPct), and switching back to usd preserves seeded USD standings
   await handler.scheduled({ cron: "0 3 * * *", scheduledTime: Date.parse("2026-12-11T12:00:00.000Z"), noRetry() {} }, env);
   const hoursAfterPurge = (await handler
     .fetch(new Request("https://leaderbeard.example/directory.json"), env)
     .then((r) => r.json())) as DirectoryPayload;
-  assert.equal(
-    hoursAfterPurge.entities.find((e) => e.id === "pikes-peak-cloud")?.proof?.displayRange,
-    "100 to 250 hrs",
-  );
+  const pikesHours = hoursAfterPurge.entities.find((e) => e.id === "pikes-peak-cloud");
+  assert.equal(pikesHours?.proof?.displayRange, "100 to 250 hrs");
+  assert.equal(pikesHours?.proof?.growthPct, null);
   const usdAfterHoursPurge = (await handler
     .fetch(new Request("https://leaderbeard.example/directory.json"), { ...env, TOPIC: "startups" })
     .then((r) => r.json())) as DirectoryPayload;

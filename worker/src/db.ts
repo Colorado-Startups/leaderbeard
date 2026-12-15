@@ -586,7 +586,7 @@ export async function getPublicDirectory(
         a.criteria_averages_json,
         COALESCE(u.cycle_year, a.proof_cycle_year) AS proof_cycle_year,
         COALESCE(u.display_range, a.proof_display_range) AS proof_display_range,
-        COALESCE(u.growth_pct, a.proof_growth_pct) AS proof_growth_pct,
+        CASE WHEN u.target_id IS NOT NULL THEN u.growth_pct ELSE a.proof_growth_pct END AS proof_growth_pct,
         COALESCE(u.percentile, a.proof_percentile) AS proof_percentile,
         CASE WHEN u.target_id IS NOT NULL THEN 1 ELSE a.proof_verified END AS proof_verified,
         a.quadrant_id, a.visibility_status, a.updated_at
