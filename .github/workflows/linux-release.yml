@@ -180,7 +180,7 @@ jobs:
               exit 1
             fi
             cp -- "$f" "$dest"
-          done < < <(find release-assets -type f \( -name '*.AppImage' -o -name '*.deb' \) -print0)
+          done < <(find release-assets -type f \( -name '*.AppImage' -o -name '*.deb' \) -print0)
           cat release-assets/*/SHA256SUMS-*.txt > upload-stage/SHA256SUMS
           cd upload-stage
           shopt -s nullglob
