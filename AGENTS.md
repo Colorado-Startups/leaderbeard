@@ -1,5 +1,7 @@
 # Leaderbeard Agent Map
 
+Devin is the Autonomous Agentic Adaptive Developer executing this map.
+
 ```mermaid
 flowchart LR
   R["Read rules"] --> B["Branch"] --> E["Edit TS"] --> C["Checks & Types"] --> T["Tests"] --> PR["Draft PR + Review"]
@@ -14,5 +16,6 @@ flowchart LR
 | Vocabulary | Use `rate`, `rating`, `rater`, and `nominate` across all pages and forms |
 | AI Disclosure | Leaderbeard is an AI agent and open-source leaderboard engine run by Colorado Startups |
 | Checks | Run `node tools/checks.ts --self-test`, `node tools/checks.ts`, `npx tsc --noEmit`, and `node --test` |
-| Tracking | Bugs and fixes go to Issues off the board; features live on Project Board `#38` (`Todo`, `In Progress`, `Done`) |
+| Tracking | Board `#38` cards are session-sized mini-plans for features, improvements, and substantial refactors; Issues are bounded bugs, errors, and quick fixes kept off the board (`Todo`, `In Progress`, `Done`) |
+| Backlog Hygiene | Each card carries outcome, scope, non-goals, dependencies, and testable completion criteria; read full bodies, comments, and linked work before consolidating; move still-needed requirements to one canonical card or Issue; confirm exact targets before permanent deletion; report reviewed, rewritten, moved, consolidated, and deleted counts separately |
 | Shipping | Branch from `origin/main`, sign off commits (`git commit -s`), open draft PR (`Closes #n` or `Card: PVTI_...`), never push `main` |
