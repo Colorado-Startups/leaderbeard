@@ -295,7 +295,7 @@ export const DEFAULT_LEADERBEARD_DATASET: LeaderbeardDataset = {
       id: "mesa-grid-storage",
       name: "Mesa Grid Storage",
       website: "https://mesagridstorage.example",
-      region: "therma-mesa",
+      region: "therma-caldera",
       sector: "Clean Energy",
       description: "Designs long-duration iron-flow grid batteries in Colorado.",
       sources: ["https://mesagridstorage.example/press"],
