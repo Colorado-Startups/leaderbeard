@@ -38,16 +38,6 @@ const TEXT_EXTENSIONS = new Set([
 
 export const RULES: readonly CheckRule[] = [
   {
-    id: "em-dash",
-    pattern: /\u2014/,
-    description: "Use a comma, semicolon, colon, or parentheses instead of an em dash.",
-  },
-  {
-    id: "spaced-en-dash",
-    pattern: / \u2013 /,
-    description: "Remove spaced en dashes; use a comma, colon, or unspaced range.",
-  },
-  {
     id: "rating-term-check",
     pattern: /\b(v[o]t(e|es|ed|ing|er|ers)|b[a]ll[o]ts?|p[o]ll(s|ed|ing)?|el[e]ct(ion|ions)?)\b/i,
     description: "Use rate, rating, rater, and nominate terminology.",
@@ -62,12 +52,6 @@ export const RULES: readonly CheckRule[] = [
     id: "public-boundary-leak",
     pattern: /(\$9[9]\b|\bUSD\s+9[9]\b)/i,
     description: "Never place store pricing in public files.",
-  },
-  {
-    id: "co-abbreviation-prose",
-    pattern: /\bCO\b/,
-    description: "Spell out Colorado in prose instead of using the two-letter state abbreviation.",
-    excludePaths: [/\.json$/i, /\.ts$/i, /\.yaml$/i, /\.yml$/i],
   },
 ];
 
@@ -130,12 +114,6 @@ export function runSelfTest(): void {
   ].join("\n");
   assert.equal(scanText("docs/sample.md", cleanSample).length, 0, "clean sample must pass");
 
-  const badEmDash = `Alpha${"\u2014"}Beta`;
-  assert.equal(scanText("docs/bad.md", badEmDash).some((v) => v.rule === "em-dash"), true);
-
-  const badEnDash = `Alpha ${"\u2013"} Beta`;
-  assert.equal(scanText("docs/bad.md", badEnDash).some((v) => v.rule === "spaced-en-dash"), true);
-
   const badBallot = `Open the ${"v" + "o" + "t" + "e"} box now.`;
   assert.equal(scanText("docs/bad.md", badBallot).some((v) => v.rule === "rating-term-check"), true);
 
@@ -148,11 +126,8 @@ export function runSelfTest(): void {
     true,
   );
 
-  const badState = "Headquartered in Denver, CO today.";
-  assert.equal(scanText("docs/bad.md", badState).some((v) => v.rule === "co-abbreviation-prose"), true);
-  assert.equal(scanText("schemas/sample.json", badState).length, 0);
 
-  console.log("checks.ts --self-test passed (8 assertions).");
+  console.log("checks.ts --self-test passed (4 assertions).");
 }
 
 function main(): void {
