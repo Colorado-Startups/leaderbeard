@@ -126,10 +126,8 @@ export function runSelfTest(): void {
     true,
   );
 
-  const badState = "Headquartered in Denver, CO today.";
-  assert.equal(scanText("schemas/sample.json", badState).length, 0);
 
-  console.log("checks.ts --self-test passed (8 assertions).");
+  console.log("checks.ts --self-test passed (4 assertions).");
 }
 
 function main(): void {

@@ -167,7 +167,7 @@ test("strict light-only palette, zero forbidden tokens, and fresh worker/src/for
   assert.ok(css.includes("light only"));
   assert.ok(indexHtml.includes("light only"));
 
-  // Zero dark mode, zero black/#000, zero store pricing leaks, zero em/spaced-en dash
+  // Zero dark mode, zero black/#000, zero store pricing leaks
   const boundaryLeakRegex = new RegExp("\\$9" + "9\\b");
   for (const [name, text] of [
     ["ui/styles.css", css],
