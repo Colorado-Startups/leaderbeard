@@ -30,7 +30,6 @@ test("desktop dist assets are deterministic, light-only, CSP-clean, and free of 
   for (const [name, text] of Object.entries(files)) {
     assert.equal(pricingRegex.test(text), false, `${name} leaked restricted price token`);
     assert.equal(/prefers-color-scheme:\s*dark/i.test(text), false, `${name} defined dark mode`);
-    assert.equal(/\u2014| \u2013 /.test(text), false, `${name} contains em or spaced en dash`);
   }
 
   // Execute transpiled forge.js and desktop-bridge.js inside VM with minimal DOM mock

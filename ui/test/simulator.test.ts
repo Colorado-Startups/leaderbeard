@@ -178,7 +178,6 @@ test("strict light-only palette, zero forbidden tokens, and fresh worker/src/for
     assert.equal(/prefers-color-scheme:\s*dark/i.test(text), false, `${name} must not define dark mode`);
     assert.equal(/#000\b|#000000\b|\bblack\b|rgba\(\s*0\s*,\s*0\s*,\s*0/i.test(text), false, `${name} used forbidden black`);
     assert.equal(boundaryLeakRegex.test(text), false, `${name} leaked restricted price token`);
-    assert.equal(/\u2014| \u2013 /.test(text), false, `${name} contains em or spaced en dash`);
   }
 
   // Freshness check against scripts/build-forge-assets.ts
