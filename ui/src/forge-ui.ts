@@ -16,6 +16,7 @@ import {
   createInitialForgeState,
   criteriaWeightSum,
   DISCLOSURE,
+  INSTRUCTIONS,
   exportForgeBundle,
   getBlueprint,
   getForgeSynergy,
@@ -232,7 +233,7 @@ function renderQuestQ1(state: ForgeState): string {
       <div class="quest-header">
         <div>
           <h2>${state.hud.hideGameHud ? "1. Topic Blueprint & Identity" : "Q1: 1-Click Topic Blueprint Cards"}</h2>
-          <p>Pick a community blueprint to load criteria weights, keeper identity, and Proof ($) unit conventions.</p>
+          <p>Pick a community blueprint to load criteria weights, Hero Agent identity, and Proof ($) unit conventions.</p>
         </div>
         <span class="tag">${escapeHtml(state.keeperName)}</span>
       </div>
@@ -247,7 +248,7 @@ function renderQuestQ1(state: ForgeState): string {
           <input type="text" data-text-field="slug" value="${escapeHtml(state.slug)}" maxlength="80" />
         </label>
         <label class="text-field">
-          AI Keeper Name
+          Hero Agent Name
           <input type="text" data-text-field="keeperName" value="${escapeHtml(state.keeperName)}" maxlength="40" />
         </label>
       </div>
@@ -719,7 +720,7 @@ export function renderForgeMarkup(state: ForgeState): string {
         <div class="forge-topbar-row">
           <div class="forge-brand">
             <h1>${hud.hideGameHud ? "Leaderbeard Setup Utility" : "Forge of Standings | Leaderbeard"}</h1>
-            <p>${escapeHtml(DISCLOSURE)}</p>
+            <p>${escapeHtml(INSTRUCTIONS)}</p>
           </div>
           <div class="forge-hud-controls">
             <button type="button" class="hud-toggle" data-action="toggle-hud" data-hud="expressMode" aria-pressed="${hud.expressMode ? "true" : "false"}">Express Mode</button>

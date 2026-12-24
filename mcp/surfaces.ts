@@ -179,7 +179,7 @@ export function buildSurfaceConfig(surface: AiSurfaceId, options: SurfaceBuildOp
         schema_version: "v2.4",
         name_for_human: title,
         description_for_human:
-          "Leaderbeard is an AI agent and open-source leaderboard engine run by Colorado Startups.",
+          "Leaderbeard is an AI-powered Hero Agent and open-source leaderboard engine run by Colorado Startups. Read-only MCP; AI can make mistakes, so verify scores and changes before publishing.",
         namespace: serverName,
         runtimes: [
           {

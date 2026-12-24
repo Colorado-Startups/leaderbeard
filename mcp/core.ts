@@ -37,7 +37,10 @@ import {
 } from "./surfaces.ts";
 
 export const DISCLOSURE =
-  "Leaderbeard is an AI agent and open-source leaderboard engine run by Colorado Startups." as const;
+  "Leaderbeard is an AI-powered Hero Agent and open-source leaderboard engine run by Colorado Startups." as const;
+
+export const INSTRUCTIONS =
+  "Leaderbeard is an AI-powered Hero Agent and open-source leaderboard engine run by Colorado Startups. Its MCP endpoint is read-only; AI can make mistakes, so verify leaderboard scores, nominations, and Cloudflare changes before publishing." as const;
 
 export const REGISTRY_NAMESPACE = "io.github.Colorado-Startups/leaderbeard" as const;
 
@@ -134,7 +137,7 @@ export interface TowerOfBabelProbeOverrides {
 export const SERVER_INFO = {
   name: "leaderbeard",
   title: "Leaderbeard by Colorado Startups",
-  version: "1.0.1",
+  version: "1.0.2",
   description: DISCLOSURE,
 } as const;
 
@@ -856,6 +859,7 @@ export function createLeaderbeardCore(dataset: LeaderbeardDataset = DEFAULT_LEAD
           supportedProtocolVersions: [...SUPPORTED_PROTOCOL_VERSIONS],
           serverInfo: SERVER_INFO,
           disclosure: DISCLOSURE,
+          instructions: INSTRUCTIONS,
           registryNamespace: REGISTRY_NAMESPACE,
           capabilities: {
             tools: { listChanged: false },
@@ -880,7 +884,7 @@ export function createLeaderbeardCore(dataset: LeaderbeardDataset = DEFAULT_LEAD
           protocolVersion: negotiated,
           capabilities: { tools: { listChanged: false } },
           serverInfo: SERVER_INFO,
-          instructions: DISCLOSURE,
+          instructions: INSTRUCTIONS,
           _meta: {
             ...responseMeta,
             protocolVersion: negotiated,

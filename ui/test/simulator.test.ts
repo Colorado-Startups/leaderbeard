@@ -111,10 +111,18 @@ test("HUD toggles (Express Mode, Hide Game HUD, Pause Motion) and Advanced drawe
   assert.ok(html.includes('data-motion="paused"'));
   assert.ok(html.includes('data-hud="minimal"'));
   assert.ok(html.includes("Leaderbeard Setup Utility"));
+  assert.ok(html.includes("AI-powered Hero Agent"));
+  assert.ok(html.includes("can make mistakes"));
   assert.ok(html.includes("Bayesian formula:"));
   // Top-public caution tier labels never leak in public simulation table
   assert.equal(html.includes("Rocky Path"), false);
   assert.equal(html.includes("Greedy Goblin"), false);
+
+  const q1Html = renderForgeMarkup(setActiveQuest(createInitialForgeState("startups"), "q1"));
+  assert.ok(q1Html.includes("Hero Agent Name"));
+  assert.ok(q1Html.includes("Hero Agent identity"));
+  assert.equal(q1Html.includes("AI Keeper Name"), false);
+  assert.equal(/ai[-_ ]agents?/i.test(q1Html), false);
 });
 
 test("3 Real Audit Boss Battles defeat cleanly and catch real faults, then Anvil Seal approves", () => {

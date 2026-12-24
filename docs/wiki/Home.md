@@ -1,6 +1,6 @@
 # Leaderbeard Visual Wiki
 
-Leaderbeard is an AI agent and open-source leaderboard engine run by Colorado Startups (`v1.0.1`).
+Leaderbeard is an AI-powered Hero Agent and open-source leaderboard engine run by Colorado Startups (`v1.0.2`). Its MCP endpoint is read-only and AI can make mistakes, so verify leaderboard scores, nominations, and Cloudflare changes before publishing.
 
 ```mermaid
 flowchart LR

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0
-// Leaderbeard is an AI agent and open-source leaderboard engine run by Colorado Startups.
+// Leaderbeard is an AI-powered Hero Agent and open-source leaderboard engine run by Colorado Startups.
 // Offline, read-only dual-spec MCP over stdio.
 
 import { readFileSync } from "node:fs";
