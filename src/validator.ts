@@ -81,6 +81,26 @@ export function validateConfig(config: LeaderboardConfig): void {
   if (config.karma.rateUrl !== undefined) {
     validateHttpsUrl(config.karma.rateUrl, "karma.rateUrl");
   }
+  if (config.claiming !== undefined) {
+    if (typeof config.claiming.enabled !== "boolean") {
+      throw new Error("claiming.enabled must be a boolean");
+    }
+    if (config.claiming.claimUrl !== undefined) {
+      validateHttpsUrl(config.claiming.claimUrl, "claiming.claimUrl");
+    }
+    if (
+      config.claiming.certificationRequired !== undefined &&
+      typeof config.claiming.certificationRequired !== "boolean"
+    ) {
+      throw new Error("claiming.certificationRequired must be a boolean");
+    }
+    if (
+      config.claiming.allowIndividuals !== undefined &&
+      typeof config.claiming.allowIndividuals !== "boolean"
+    ) {
+      throw new Error("claiming.allowIndividuals must be a boolean");
+    }
+  }
 }
 
 export function validateDirectoryEntities(entities: readonly DirectoryEntity[]): void {
@@ -260,7 +280,37 @@ export function runValidatorSelfTest(): void {
     /must be karma-mentors/,
   );
 
-  console.log("validator.ts --self-test passed (9 assertions).");
+  validateConfig({
+    ...validConfig,
+    slug: "economic-development",
+    communityName: "Colorado Economic Development & SBDC Leaderboard",
+    topic: "economic-development",
+    keeperName: "Leaderbeard",
+    coreRegisterOnly: true,
+    claiming: {
+      enabled: true,
+      claimUrl: "https://coloradostartups.org/account/#claims",
+      certificationRequired: true,
+      allowIndividuals: false,
+    },
+    karma: {
+      ...validConfig.karma,
+      rateAnchor: "#rate-karma",
+      questKey: "karma-economic-development",
+      rateUrl: "https://coloradostartups.org/economic-development/rate/#rate-karma",
+      verifiedSessionFastPath: true,
+    },
+  });
+  assert.throws(
+    () =>
+      validateConfig({
+        ...validConfig,
+        claiming: { enabled: true, claimUrl: "http://insecure.example/claim" },
+      }),
+    /must use HTTPS/,
+  );
+
+  console.log("validator.ts --self-test passed (11 assertions).");
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

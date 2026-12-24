@@ -200,6 +200,7 @@ const VALID_TOPICS: ReadonlySet<TopicKind> = new Set([
   "sponsors",
   "mentors",
   "contributors",
+  "economic-development",
   "nonprofits",
   "open-source",
   "custom",

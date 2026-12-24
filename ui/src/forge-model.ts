@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Pure state model, 7 Topic Blueprints, Balatro Synergy Deck, 2D Quadrant simulator,
+// Pure state model, 9 Topic Blueprints, Balatro Synergy Deck, 2D Quadrant simulator,
 // 3 Audit Boss Battles, and Anvil Seal verification for Leaderbeard Forge of Standings.
 
 import {
@@ -309,6 +309,50 @@ export const TOPIC_BLUEPRINTS: readonly TopicBlueprint[] = [
       { id: "equitable_access", label: "Equitable Office-Hours Access", weight: 0.1 },
     ],
     samples: makeSamples("mentor", "Product & GTM", "Deep Tech Mentoring"),
+  },
+  {
+    id: "contributors",
+    label: "Contributors",
+    title: "Contributors Leaderboard",
+    subtitle: "Public-repo |additions| + |deletions| Proof paired with 7-criterion builder Karma.",
+    keeperName: "Leaderbeard",
+    coreRegisterOnly: true,
+    defaultSlug: "colorado-contributors-leaderboard",
+    defaultCommunityName: "Colorado Contributors Leaderboard",
+    proofMetricName: "Public-Repo Absolute Lines Changed (|additions| + |deletions|)",
+    proofUnit: "lines",
+    criteria: [
+      { id: "world_impact", label: "World Impact, Goodwill & Community Benefit", weight: 0.2 },
+      { id: "code_craft", label: "Code Craft, Simplification & Tech-Debt Removal", weight: 0.2 },
+      { id: "constructive_reviews", label: "Constructive PR Reviews & Unblocking Others", weight: 0.15 },
+      { id: "docs_clarity", label: "Clear Documentation, Tests & Visual Explanations", weight: 0.15 },
+      { id: "colorado_ecosystem", label: "Colorado Ecosystem Commitment", weight: 0.1 },
+      { id: "responsiveness", label: "Responsiveness & Follow-Through", weight: 0.1 },
+      { id: "inclusivity_trust", label: "Welcoming Mentorship, Trust & Candor", weight: 0.1 },
+    ],
+    samples: makeSamples("contributor", "Open Data", "Developer Tools"),
+  },
+  {
+    id: "economic-development",
+    label: "Economic Dev",
+    title: "Economic Development & SBDC Leaderboard",
+    subtitle: "Past-year Capital & Grants Facilitated ($) paired with 7-criterion World Impact Karma.",
+    keeperName: "Leaderbeard",
+    coreRegisterOnly: true,
+    defaultSlug: "colorado-economic-development-leaderboard",
+    defaultCommunityName: "Colorado Economic Development & SBDC Leaderboard",
+    proofMetricName: "Past-Year Verified Capital & Grants Facilitated ($)",
+    proofUnit: "usd",
+    criteria: [
+      { id: "founder_access", label: "Equitable Access & No-Cost Guidance", weight: 0.2 },
+      { id: "capital_navigation", label: "Grant, Loan & Capital Navigation", weight: 0.2 },
+      { id: "practical_outcomes", label: "Measurable Business & Job Outcomes", weight: 0.15 },
+      { id: "world_impact", label: "World Impact, Goodwill & Regional Vitality", weight: 0.15 },
+      { id: "responsiveness", label: "Responsiveness & Follow-Through", weight: 0.1 },
+      { id: "rural_reach", label: "Regional & Rural Community Reach", weight: 0.1 },
+      { id: "transparency_trust", label: "Transparency, Candor & Trust", weight: 0.1 },
+    ],
+    samples: makeSamples("econ-dev", "SBDC Advisory", "Regional Economic Council"),
   },
   {
     id: "nonprofits",
