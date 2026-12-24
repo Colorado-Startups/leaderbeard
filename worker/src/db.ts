@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Self-typed D1 + R2 bindings and public-safe aggregate projection queries.
 
+import { buildKarmaHookMeta, type KarmaHookMeta } from "../../src/anchors.ts";
 import { buildPublicProofStandings } from "../../src/proof.ts";
 import {
   aggregateCommunityKarma,
@@ -96,6 +97,7 @@ export interface WorkerEnv {
   readonly TURNSTILE_SITE_KEY?: string;
   readonly TURNSTILE_SECRET_KEY?: string;
   readonly EMAIL_WEBHOOK_URL?: string;
+  readonly VERIFIED_SESSION_SECRET?: string;
   readonly ALLOW_DEMO_TOKEN_PREVIEW?: string;
   readonly DEMO_ALLOW_TEST_TOKENS?: string;
 }
@@ -176,6 +178,7 @@ export interface StatsPayload {
     readonly activeCount: number;
     readonly label: string;
   };
+  readonly karmaHook: KarmaHookMeta;
 }
 
 export interface DirectoryPayload {
@@ -196,6 +199,7 @@ const VALID_TOPICS: ReadonlySet<TopicKind> = new Set([
   "investors",
   "sponsors",
   "mentors",
+  "contributors",
   "nonprofits",
   "open-source",
   "custom",
@@ -803,6 +807,7 @@ export function buildStatsPayload(
     regionLeagues: summarizeLeagues(entities, (e) => e.region),
     cohortLeagues: summarizeLeagues(entities, (e) => e.cohort),
     integritySynergy,
+    karmaHook: buildKarmaHookMeta(resolveWorkerTopic(env.TOPIC), true),
   };
 }
 

@@ -4,6 +4,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  buildKarmaHookMeta,
+  isKarmaQuestKey,
+  RATE_KARMA_ANCHOR,
+  resolveKarmaQuestKey,
+  toMemberQuestId,
+} from "../src/anchors.ts";
+import {
   buildPublicProofStandings,
   computePurgeTimestamp,
   computeStartupActivityUsd,
@@ -263,4 +270,35 @@ test("past-year Startup USD sum, Mentors hours standings, and Boss 1 leak checks
     ).defeated,
     false,
   );
+});
+
+test("uniform #rate-karma anchor and quest completion hook contract", () => {
+  assert.equal(RATE_KARMA_ANCHOR, "#rate-karma");
+  const expected: Array<[string, string, string]> = [
+    ["startups", "karma-startups", "karma_startups"],
+    ["investors", "karma-investors", "karma_investors"],
+    ["sponsors", "karma-sponsors", "karma_sponsors"],
+    ["mentors", "karma-mentors", "karma_mentors"],
+    ["contributors", "karma-contributors", "karma_contributors"],
+  ];
+  for (const [topic, questKey, memberQuestId] of expected) {
+    assert.equal(isKarmaQuestKey(questKey), true);
+    const resolved = resolveKarmaQuestKey(topic as Parameters<typeof resolveKarmaQuestKey>[0]);
+    assert.equal(resolved, questKey);
+    assert.equal(toMemberQuestId(resolved!), memberQuestId);
+    assert.deepEqual(buildKarmaHookMeta(topic as Parameters<typeof buildKarmaHookMeta>[0]), {
+      rateAnchor: "#rate-karma",
+      questKey,
+      memberQuestId,
+      verifiedSessionFastPath: true,
+    });
+  }
+  assert.equal(isKarmaQuestKey("karma_startups"), false);
+  assert.equal(resolveKarmaQuestKey("custom"), null);
+  assert.deepEqual(buildKarmaHookMeta("custom"), {
+    rateAnchor: "#rate-karma",
+    questKey: null,
+    memberQuestId: null,
+    verifiedSessionFastPath: true,
+  });
 });

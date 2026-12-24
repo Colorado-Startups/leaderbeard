@@ -1,7 +1,29 @@
 // SPDX-License-Identifier: Apache-2.0
 // Core types for Leaderbeard: Directory, Past-Year Proof ($ or # hours), Community Karma, and 2D Quadrants.
 
-export type TopicKind = "startups" | "investors" | "sponsors" | "mentors" | "nonprofits" | "open-source" | "custom";
+export type TopicKind =
+  | "startups"
+  | "investors"
+  | "sponsors"
+  | "mentors"
+  | "contributors"
+  | "nonprofits"
+  | "open-source"
+  | "custom";
+
+export type KarmaQuestKey =
+  | "karma-startups"
+  | "karma-investors"
+  | "karma-mentors"
+  | "karma-sponsors"
+  | "karma-contributors";
+
+export type MemberQuestId =
+  | "karma_startups"
+  | "karma_investors"
+  | "karma_mentors"
+  | "karma_sponsors"
+  | "karma_contributors";
 export type VisibilityMode = "top-public" | "full-public";
 export type RatingTierId =
   | "peak-backer"
@@ -24,7 +46,7 @@ export interface CriterionSpec {
 
 export interface ProofConfig {
   readonly metricName: string;
-  readonly unit: "usd" | "usd_and_pct" | "hours" | "usd_or_hours" | "count" | "pct" | "custom";
+  readonly unit: "usd" | "usd_and_pct" | "hours" | "usd_or_hours" | "lines" | "count" | "pct" | "custom";
   readonly rollingYears: number;
   readonly intakeMonth: string;
   readonly revealMonth: string;
@@ -37,6 +59,10 @@ export interface KarmaConfig {
   readonly halfLifeMonths: number;
   readonly minPublicRatings: number;
   readonly visibilityMode: VisibilityMode;
+  readonly rateAnchor?: "#rate-karma";
+  readonly questKey?: KarmaQuestKey;
+  readonly rateUrl?: string;
+  readonly verifiedSessionFastPath?: boolean;
   readonly criteria: readonly CriterionSpec[];
 }
 
