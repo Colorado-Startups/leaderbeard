@@ -10,6 +10,6 @@ flowchart LR
 | Mechanic | Role | Guardrail |
 | --- | --- | --- |
 | Endowed `20%` Progress | Opens wizard with sensible defaults ready | Express Mode and Hide Game HUD toggles always visible |
-| Balatro Rubric Synergy Deck | Snaps Criteria & Shield cards for `1.0x` to `3.0x` Integrity Multiplier | Progressive Disclosure tucks raw math behind `Advanced` |
+| Balatro Rubric Synergy Deck | Snaps Criteria & Shield cards for `1.0x` to `3.0x` Integrity Multiplier across `9` topic blueprints (incl. `mentors`, `contributors`, `economic-development`) | Progressive Disclosure tucks raw math behind `Advanced` |
 | 3 Audit Boss Battles | Awards badges only after automated tests pass | Zero points awarded for unverified clicks |
 | Anvil Seal | Tactile approval confirmation before any remote write | Zero deployments occur without explicit approval |
