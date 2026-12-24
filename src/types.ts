@@ -7,6 +7,7 @@ export type TopicKind =
   | "sponsors"
   | "mentors"
   | "contributors"
+  | "economic-development"
   | "nonprofits"
   | "open-source"
   | "custom";
@@ -16,14 +17,16 @@ export type KarmaQuestKey =
   | "karma-investors"
   | "karma-mentors"
   | "karma-sponsors"
-  | "karma-contributors";
+  | "karma-contributors"
+  | "karma-economic-development";
 
 export type MemberQuestId =
   | "karma_startups"
   | "karma_investors"
   | "karma_mentors"
   | "karma_sponsors"
-  | "karma_contributors";
+  | "karma_contributors"
+  | "karma_economic_development";
 export type VisibilityMode = "top-public" | "full-public";
 export type RatingTierId =
   | "peak-backer"
@@ -66,6 +69,13 @@ export interface KarmaConfig {
   readonly criteria: readonly CriterionSpec[];
 }
 
+export interface ClaimingConfig {
+  readonly enabled: boolean;
+  readonly claimUrl?: string;
+  readonly certificationRequired?: boolean;
+  readonly allowIndividuals?: boolean;
+}
+
 export interface LeaderboardConfig {
   readonly schemaVersion: 1;
   readonly slug: string;
@@ -74,6 +84,7 @@ export interface LeaderboardConfig {
   readonly siteUrl: string;
   readonly keeperName: string;
   readonly coreRegisterOnly?: boolean;
+  readonly claiming?: ClaimingConfig;
   readonly proof: ProofConfig;
   readonly karma: KarmaConfig;
 }

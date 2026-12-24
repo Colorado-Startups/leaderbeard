@@ -46,7 +46,7 @@ test("Q0 starts at 20% endowed progress with 3.0x Grand Herald Integrity and all
   assert.equal(synergy.activeCount, 6);
   assert.equal(synergy.label, "Grand Herald Integrity");
 
-  assert.equal(TOPIC_BLUEPRINTS.length, 7);
+  assert.equal(TOPIC_BLUEPRINTS.length, 9);
   for (const bp of TOPIC_BLUEPRINTS) {
     const state = selectTopicBlueprint(initial, bp.id);
     assert.equal(state.selectedTopic, bp.id);
@@ -64,6 +64,14 @@ test("Q0 starts at 20% endowed progress with 3.0x Grand Herald Integrity and all
   assert.equal(mentors.keeperName, "Mentorus");
   const mentorSim = simulateQuadrant(mentors);
   assert.ok(mentorSim.points.some((p) => p.proofStanding?.displayRange.endsWith("hrs")));
+
+  const contributors = selectTopicBlueprint(initial, "contributors");
+  assert.equal(contributors.proofUnit, "lines");
+  assert.equal(contributors.coreRegisterOnly, true);
+
+  const econDev = selectTopicBlueprint(initial, "economic-development");
+  assert.equal(econDev.proofUnit, "usd");
+  assert.equal(econDev.coreRegisterOnly, true);
 });
 
 test("Balatro Synergy Deck, weight rebalance, and Live 2D Quadrant Simulator respond to controls", () => {

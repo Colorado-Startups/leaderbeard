@@ -28,7 +28,7 @@
       "maxLength": 120
     },
     "topic": {
-      "enum": ["startups", "investors", "sponsors", "mentors", "contributors", "nonprofits", "open-source", "custom"]
+      "enum": ["startups", "investors", "sponsors", "mentors", "contributors", "economic-development", "nonprofits", "open-source", "custom"]
     },
     "siteUrl": {
       "type": "string",
@@ -43,6 +43,27 @@
     "coreRegisterOnly": {
       "type": "boolean",
       "default": false
+    },
+    "claiming": {
+      "type": "object",
+      "required": ["enabled"],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "claimUrl": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        },
+        "certificationRequired": {
+          "type": "boolean",
+          "default": true
+        },
+        "allowIndividuals": {
+          "type": "boolean",
+          "default": false
+        }
+      }
     },
     "proof": {
       "type": "object",
@@ -81,7 +102,8 @@
             "karma-investors",
             "karma-mentors",
             "karma-sponsors",
-            "karma-contributors"
+            "karma-contributors",
+            "karma-economic-development"
           ]
         },
         "rateUrl": {

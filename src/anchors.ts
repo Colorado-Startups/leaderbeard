@@ -12,6 +12,7 @@ export const KARMA_QUEST_KEY_BY_TOPIC: Readonly<Partial<Record<TopicKind, KarmaQ
   sponsors: "karma-sponsors",
   mentors: "karma-mentors",
   contributors: "karma-contributors",
+  "economic-development": "karma-economic-development",
 };
 
 export const MEMBER_QUEST_ID_BY_KEY: Readonly<Record<KarmaQuestKey, MemberQuestId>> = {
@@ -20,6 +21,7 @@ export const MEMBER_QUEST_ID_BY_KEY: Readonly<Record<KarmaQuestKey, MemberQuestI
   "karma-sponsors": "karma_sponsors",
   "karma-mentors": "karma_mentors",
   "karma-contributors": "karma_contributors",
+  "karma-economic-development": "karma_economic_development",
 };
 
 const VALID_QUEST_KEYS: ReadonlySet<string> = new Set(Object.keys(MEMBER_QUEST_ID_BY_KEY));

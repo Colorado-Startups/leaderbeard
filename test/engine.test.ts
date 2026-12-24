@@ -280,6 +280,7 @@ test("uniform #rate-karma anchor and quest completion hook contract", () => {
     ["sponsors", "karma-sponsors", "karma_sponsors"],
     ["mentors", "karma-mentors", "karma_mentors"],
     ["contributors", "karma-contributors", "karma_contributors"],
+    ["economic-development", "karma-economic-development", "karma_economic_development"],
   ];
   for (const [topic, questKey, memberQuestId] of expected) {
     assert.equal(isKarmaQuestKey(questKey), true);

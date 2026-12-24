@@ -157,6 +157,29 @@ topic_blueprints:
       - { id: responsiveness, label: "Responsiveness & Follow-Through", weight: 0.10 }
       - { id: inclusivity_trust, label: "Welcoming Mentorship, Trust & Candor", weight: 0.10 }
 
+  - id: economic-development
+    title: Economic Development & SBDC Leaderboard
+    keeper: Leaderbeard
+    quest_key: karma-economic-development
+    member_quest_id: karma_economic_development
+    rate_url: "https://coloradostartups.org/economic-development/rate/#rate-karma"
+    core_register_ui: true
+    claiming:
+      enabled: true
+      claim_url: "https://coloradostartups.org/account/#claims"
+      certification_required: true
+      allow_individuals: false
+    proof_metric_name: "Past-Year Verified Capital & Grants Facilitated ($)"
+    proof_unit: usd
+    criteria:
+      - { id: founder_access, label: "Equitable Access & No-Cost Guidance", weight: 0.20 }
+      - { id: capital_navigation, label: "Grant, Loan & Capital Navigation", weight: 0.20 }
+      - { id: practical_outcomes, label: "Measurable Business & Job Outcomes", weight: 0.15 }
+      - { id: world_impact, label: "World Impact, Goodwill & Regional Vitality", weight: 0.15 }
+      - { id: responsiveness, label: "Responsiveness & Follow-Through", weight: 0.10 }
+      - { id: rural_reach, label: "Regional & Rural Community Reach", weight: 0.10 }
+      - { id: transparency_trust, label: "Transparency, Candor & Trust", weight: 0.10 }
+
   - id: nonprofits
     title: Nonprofits & Civic Hubs Leaderboard
     keeper: Leaderbeard
