@@ -31,6 +31,8 @@ scoring_defaults:
     recency_decay_half_life_months: 24
     minimum_public_ratings: 5
     visibility_default: top-public
+    rate_anchor: "#rate-karma"
+    verified_session_fast_path: true
     verification:
       - Cloudflare Turnstile
       - One-click email verification
@@ -70,6 +72,9 @@ topic_blueprints:
   - id: startups
     title: Startups Leaderboard
     keeper: Ascendus
+    quest_key: karma-startups
+    member_quest_id: karma_startups
+    rate_url: "https://coloradostartups.org/leaderboard/rate/#rate-karma"
     proof_metric_name: "Past-Year Economic Activity ($ = Revenue + Fundraised + Costs)"
     proof_unit: usd
     criteria:
@@ -84,6 +89,9 @@ topic_blueprints:
   - id: investors
     title: Investors Leaderboard
     keeper: Venturus
+    quest_key: karma-investors
+    member_quest_id: karma_investors
+    rate_url: "https://coloradostartups.org/investors/rate/#rate-karma"
     proof_metric_name: "Past-Year Verified Amount Invested ($)"
     proof_unit: usd
     criteria:
@@ -98,6 +106,9 @@ topic_blueprints:
   - id: sponsors
     title: Sponsors Leaderboard
     keeper: Sponsorus
+    quest_key: karma-sponsors
+    member_quest_id: karma_sponsors
+    rate_url: "https://coloradostartups.org/sponsor-leaderboard/rate/#rate-karma"
     core_register_ui: true
     proof_metric_name: "Past-Year Verified Amount Sponsored ($)"
     proof_unit: usd
@@ -113,6 +124,9 @@ topic_blueprints:
   - id: mentors
     title: Mentors Leaderboard
     keeper: Mentorus
+    quest_key: karma-mentors
+    member_quest_id: karma_mentors
+    rate_url: "https://coloradostartups.org/mentors/rate/#rate-karma"
     core_register_ui: true
     proof_metric_name: "Past-Year Verified Time Mentored (Hours)"
     proof_unit: hours
@@ -124,6 +138,24 @@ topic_blueprints:
       - { id: colorado_commitment, label: "Colorado Ecosystem Commitment", weight: 0.10 }
       - { id: responsiveness, label: "Responsiveness & Follow-Through", weight: 0.10 }
       - { id: inclusivity_trust, label: "Trust, Candor & Inclusivity", weight: 0.10 }
+
+  - id: contributors
+    title: Contributors Leaderboard
+    keeper: Leaderbeard
+    quest_key: karma-contributors
+    member_quest_id: karma_contributors
+    rate_url: "https://coloradostartups.org/contributors/rate/#rate-karma"
+    core_register_ui: true
+    proof_metric_name: "Public-Repo Absolute Lines Changed (|additions| + |deletions|)"
+    proof_unit: lines
+    criteria:
+      - { id: world_impact, label: "World Impact, Goodwill & Community Benefit", weight: 0.20 }
+      - { id: code_craft, label: "Code Craft, Simplification & Tech-Debt Removal", weight: 0.20 }
+      - { id: constructive_reviews, label: "Constructive PR Reviews & Unblocking Others", weight: 0.15 }
+      - { id: docs_clarity, label: "Clear Documentation, Tests & Visual Explanations", weight: 0.15 }
+      - { id: colorado_ecosystem, label: "Colorado Ecosystem Commitment", weight: 0.10 }
+      - { id: responsiveness, label: "Responsiveness & Follow-Through", weight: 0.10 }
+      - { id: inclusivity_trust, label: "Welcoming Mentorship, Trust & Candor", weight: 0.10 }
 
   - id: nonprofits
     title: Nonprofits & Civic Hubs Leaderboard

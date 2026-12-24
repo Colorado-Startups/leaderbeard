@@ -1,9 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Community Karma intake with fail-closed Cloudflare Turnstile check and one-click email token verification.
 
+import { buildKarmaHookMeta, type KarmaHookMeta } from "../../src/anchors.ts";
 import { weightedCriterionScore } from "../../src/scoring.ts";
 import type { KarmaConfig } from "../../src/types.ts";
-import { entityExists, recomputeAggregates, resolveWorkerProofUnit, type WorkerEnv } from "./db.ts";
+import {
+  entityExists,
+  recomputeAggregates,
+  resolveWorkerProofUnit,
+  resolveWorkerTopic,
+  type WorkerEnv,
+} from "./db.ts";
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -141,6 +148,88 @@ function normalizeCriteriaInput(
   return out;
 }
 
+function decodeBase64Url(input: string): string | null {
+  if (!/^[A-Za-z0-9_-]+$/.test(input)) return null;
+  const normalized = input.replace(/-/g, "+").replace(/_/g, "/");
+  const padLen = (4 - (normalized.length % 4)) % 4;
+  try {
+    return atob(normalized + "=".repeat(padLen));
+  } catch {
+    return null;
+  }
+}
+
+async function hmacSha256Hex(secret: string, message: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, encoder.encode(message));
+  return Array.from(new Uint8Array(sig))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+export interface VerifiedSessionPayload {
+  readonly email: string;
+  readonly emailVerified: true;
+  readonly exp: number;
+}
+
+export async function verifySessionToken(
+  token: string,
+  secret: string | undefined,
+  nowIso: string,
+): Promise<VerifiedSessionPayload | null> {
+  const cleanSecret = secret?.trim() ?? "";
+  if (cleanSecret.length === 0) return null;
+  const parts = token.trim().split(".");
+  if (parts.length !== 2) return null;
+  const [payloadB64, signatureHex] = parts;
+  if (!payloadB64 || !signatureHex || !/^[a-f0-9]{64}$/i.test(signatureHex)) return null;
+
+  const expectedHex = await hmacSha256Hex(cleanSecret, payloadB64);
+  if (!(await constantTimeStringEqual(expectedHex, signatureHex.toLowerCase()))) return null;
+
+  const rawJson = decodeBase64Url(payloadB64);
+  if (!rawJson) return null;
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+
+  const rec = parsed as Record<string, unknown>;
+  if (rec["emailVerified"] !== true) return null;
+  if (!isValidEmailSyntax(rec["email"])) return null;
+  const exp = rec["exp"];
+  const nowSec = Date.parse(nowIso) / 1000;
+  if (typeof exp !== "number" || !Number.isFinite(exp) || !Number.isFinite(nowSec) || exp <= nowSec) {
+    return null;
+  }
+
+  return {
+    email: rec["email"].trim().toLowerCase(),
+    emailVerified: true,
+    exp,
+  };
+}
+
+function karmaHookFields(karmaHook: KarmaHookMeta): Record<string, unknown> {
+  return {
+    rateAnchor: karmaHook.rateAnchor,
+    questKey: karmaHook.questKey,
+    memberQuestId: karmaHook.memberQuestId,
+  };
+}
+
 interface PendingTokenRow {
   readonly id: string;
   readonly token_hash: string;
@@ -211,11 +300,13 @@ async function confirmOneClickToken(
     proofUnit: resolveWorkerProofUnit(env.TOPIC),
   });
 
+  const karmaHook = buildKarmaHookMeta(resolveWorkerTopic(env.TOPIC), true);
   return Response.json({
     ok: true,
     status: "verified",
     targetId: row.target_id,
     verifiedAt: nowIso,
+    ...karmaHookFields(karmaHook),
   });
 }
 
@@ -264,7 +355,26 @@ export async function handleRatingsRequest(
     return Response.json({ ok: false, error: "Valid kebab-case targetId is required." }, { status: 400 });
   }
 
-  if (!isValidEmailSyntax(record["email"])) {
+  const headerSession = request.headers.get("X-CS-Verified-Session");
+  const bodySession = typeof record["verifiedSession"] === "string" ? record["verifiedSession"] : null;
+  const rawSessionToken = (headerSession ?? bodySession)?.trim() ?? "";
+  const usingFastPath = headerSession !== null || record["verifiedSession"] !== undefined;
+  const karmaHook = buildKarmaHookMeta(resolveWorkerTopic(env.TOPIC), true);
+
+  let verifiedSession: VerifiedSessionPayload | null = null;
+  if (usingFastPath) {
+    const originHeader = request.headers.get("Origin");
+    if (originHeader && originHeader !== url.origin) {
+      return Response.json({ ok: false, error: "Cross-origin session rating rejected." }, { status: 403 });
+    }
+    verifiedSession = await verifySessionToken(rawSessionToken, env.VERIFIED_SESSION_SECRET, nowIso);
+    if (!verifiedSession) {
+      return Response.json(
+        { ok: false, error: "Verified member session is invalid, expired, or not configured." },
+        { status: 401 },
+      );
+    }
+  } else if (!isValidEmailSyntax(record["email"])) {
     return Response.json({ ok: false, error: "A valid email address is required for verification." }, { status: 400 });
   }
 
@@ -289,6 +399,40 @@ export async function handleRatingsRequest(
     );
   }
 
+  if (verifiedSession) {
+    const exists = await entityExists(env.DB, targetId);
+    if (!exists) {
+      return Response.json({ ok: false, error: `Unknown directory entity: ${targetId}` }, { status: 404 });
+    }
+    const score = weightedCriterionScore(karmaConfig.criteria, criteria);
+    const raterHash = await sha256Hex(`leaderbeard:rater:${verifiedSession.email}`);
+    const ratingId = crypto.randomUUID();
+    await env.DB
+      .prepare(
+        `INSERT INTO verified_ratings (id, target_id, rater_hash, score, criteria_json, verified_at, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(target_id, rater_hash) DO UPDATE SET
+           score = excluded.score,
+           criteria_json = excluded.criteria_json,
+           verified_at = excluded.verified_at`,
+      )
+      .bind(ratingId, targetId, raterHash, score, JSON.stringify(criteria), nowIso, nowIso)
+      .run();
+
+    await recomputeAggregates(env.DB, karmaConfig, nowIso, {
+      proofUnit: resolveWorkerProofUnit(env.TOPIC),
+    });
+
+    return Response.json({
+      ok: true,
+      status: "verified",
+      fastPath: true,
+      targetId,
+      verifiedAt: nowIso,
+      ...karmaHookFields(karmaHook),
+    });
+  }
+
   const mailerUrl = env.EMAIL_WEBHOOK_URL?.trim() ?? "";
   const demoAllowed = env.DEMO_ALLOW_TEST_TOKENS === "1";
   if (mailerUrl.length === 0 && !demoAllowed) {
@@ -304,7 +448,7 @@ export async function handleRatingsRequest(
   }
 
   const score = weightedCriterionScore(karmaConfig.criteria, criteria);
-  const normalizedEmail = record["email"].trim().toLowerCase();
+  const normalizedEmail = (record["email"] as string).trim().toLowerCase();
   const raterHash = await sha256Hex(`leaderbeard:rater:${normalizedEmail}`);
   const rawToken = generateOpaqueToken();
   const tokenHash = await sha256Hex(rawToken);
@@ -356,6 +500,7 @@ export async function handleRatingsRequest(
     status: "pending_verification",
     targetId,
     expiresAt,
+    ...karmaHookFields(karmaHook),
     message:
       mailerUrl.length > 0
         ? "One-click email verification link dispatched; rating counts once confirmed."

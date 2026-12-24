@@ -34,6 +34,20 @@ flowchart LR
 | [Mentor Leaderboard](https://github.com/Colorado-Startups/mentor-leaderboard) (`Mentorus`) | `Amount of Time Mentored` (`#` hours, past year) | World impact, goodwill & benefit (`7` weighted criteria) |
 | [Contributor Leaderboard](https://coloradostartups.org/contributors/) (`Leaderbeard`) | `\|additions\| + \|deletions\|` across public Colorado Startups repos (`#` lines, past year) | World impact, goodwill & benefit (`7` weighted criteria) |
 
+## Uniform `#rate-karma` Anchor & First-Rating Quest Contract
+
+Every leaderboard hub and rating form exposes a unique `#rate-karma` deep-link anchor above or on the World Impact Karma form, with `data-quest-key`, `data-member-quest-id`, and `data-fast-path="verified-member"`. Verified community members complete their first rating in one step without an extra confirmation email; anonymous raters stay on the Turnstile plus one-click email token flow.
+
+| Board | `questKey` | `memberQuestId` (D1) | Canonical Rate Anchor |
+| --- | --- | --- | --- |
+| Startups (`Ascendus`) | `karma-startups` | `karma_startups` | `https://coloradostartups.org/leaderboard/rate/#rate-karma` |
+| Investors (`Venturus`) | `karma-investors` | `karma_investors` | `https://coloradostartups.org/investors/rate/#rate-karma` |
+| Sponsors (`Sponsorus`) | `karma-sponsors` | `karma_sponsors` | `https://coloradostartups.org/sponsor-leaderboard/rate/#rate-karma` |
+| Mentors (`Mentorus`) | `karma-mentors` | `karma_mentors` | `https://coloradostartups.org/mentors/rate/#rate-karma` |
+| Contributors (`Leaderbeard`) | `karma-contributors` | `karma_contributors` | `https://coloradostartups.org/contributors/rate/#rate-karma` |
+
+Worker `/api/ratings` responses include `{ rateAnchor: "#rate-karma", questKey, memberQuestId }`, and the template HTML dispatches a `leaderbeard:karma-rated` `CustomEvent` on `window` on success.
+
 ## Quickstart
 
 Requirements: Node.js `>= 24`.

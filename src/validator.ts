@@ -3,6 +3,7 @@
 
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
+import { isKarmaQuestKey, RATE_KARMA_ANCHOR, resolveKarmaQuestKey } from "./anchors.ts";
 import type { DirectoryEntity, LeaderboardConfig } from "./types.ts";
 
 const BANNED_AGGREGATOR_HOSTS = [
@@ -64,6 +65,21 @@ export function validateConfig(config: LeaderboardConfig): void {
   const weightSum = config.karma.criteria.reduce((sum, c) => sum + c.weight, 0);
   if (Math.abs(weightSum - 1.0) > 1e-6) {
     throw new Error(`karma.criteria weights must sum to 1.00 (got ${weightSum.toFixed(4)})`);
+  }
+  if (config.karma.rateAnchor !== undefined && config.karma.rateAnchor !== RATE_KARMA_ANCHOR) {
+    throw new Error(`karma.rateAnchor must be ${RATE_KARMA_ANCHOR}`);
+  }
+  if (config.karma.questKey !== undefined) {
+    if (!isKarmaQuestKey(config.karma.questKey)) {
+      throw new Error(`invalid karma.questKey: ${String(config.karma.questKey)}`);
+    }
+    const expectedKey = resolveKarmaQuestKey(config.topic);
+    if (expectedKey !== null && config.karma.questKey !== expectedKey) {
+      throw new Error(`karma.questKey for topic ${config.topic} must be ${expectedKey}`);
+    }
+  }
+  if (config.karma.rateUrl !== undefined) {
+    validateHttpsUrl(config.karma.rateUrl, "karma.rateUrl");
   }
 }
 
@@ -217,7 +233,34 @@ export function runValidatorSelfTest(): void {
     /duplicate website host/,
   );
 
-  console.log("validator.ts --self-test passed (6 assertions).");
+  validateConfig({
+    ...mentorConfig,
+    karma: {
+      ...mentorConfig.karma,
+      rateAnchor: "#rate-karma",
+      questKey: "karma-mentors",
+      rateUrl: "https://coloradostartups.org/mentors/rate/#rate-karma",
+      verifiedSessionFastPath: true,
+    },
+  });
+  assert.throws(
+    () =>
+      validateConfig({
+        ...mentorConfig,
+        karma: { ...mentorConfig.karma, rateAnchor: "#wrong" as "#rate-karma" },
+      }),
+    /karma\.rateAnchor must be #rate-karma/,
+  );
+  assert.throws(
+    () =>
+      validateConfig({
+        ...mentorConfig,
+        karma: { ...mentorConfig.karma, questKey: "karma-startups" },
+      }),
+    /must be karma-mentors/,
+  );
+
+  console.log("validator.ts --self-test passed (9 assertions).");
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

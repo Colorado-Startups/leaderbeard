@@ -25,6 +25,7 @@ import {
   type WorkerEnv,
 } from "../src/db.ts";
 import { createWorkerHandler, type WorkerHandler } from "../src/index.ts";
+import { sha256Hex } from "../src/ratings.ts";
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url));
 const INIT_SQL = readFileSync(join(TEST_DIR, "../migrations/0001_init.sql"), "utf8");
@@ -1117,4 +1118,231 @@ test("mentors topic persists amountHours in D1, serves hours bands via MCP & /di
     usdAfterHoursPurge.entities.find((e) => e.id === "mesa-water-tech")?.proof?.displayRange,
     "$10K to $200K",
   );
+});
+
+async function signTestSession(
+  secret: string,
+  payload: Record<string, unknown>,
+): Promise<string> {
+  const json = JSON.stringify(payload);
+  const b64 = btoa(json).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, encoder.encode(b64));
+  const hex = Array.from(new Uint8Array(sig))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+  return `${b64}.${hex}`;
+}
+
+test("#rate-karma anchor, stats karmaHook, quest key output, and verified-session fast-path", async () => {
+  const { sqlite, env, handler } = setupTestHarness({
+    demoAllowTestTokens: true,
+    allowDemoPreview: true,
+  });
+  const sessionSecret = "unit-test-hmac-secret-not-real";
+  const fastEnv: WorkerEnv = {
+    ...env,
+    TOPIC: "mentors",
+    VERIFIED_SESSION_SECRET: sessionSecret,
+  };
+
+  // HTML exposes unique #rate-karma anchor and quest hook attributes
+  const html = await handler.fetch(new Request("https://leaderbeard.example/"), fastEnv).then((r) => r.text());
+  assert.equal((html.match(/id="rate-karma"/g) ?? []).length, 1);
+  assert.ok(html.includes('data-quest-key="karma-mentors"'));
+  assert.ok(html.includes('data-member-quest-id="karma_mentors"'));
+  assert.ok(html.includes('data-fast-path="verified-member"'));
+  assert.ok(html.includes("leaderbeard:karma-rated"));
+
+  // /stats.json includes karmaHook contract
+  const stats = (await handler
+    .fetch(new Request("https://leaderbeard.example/stats.json"), fastEnv)
+    .then((r) => r.json())) as StatsPayload;
+  assert.deepEqual(stats.karmaHook, {
+    rateAnchor: "#rate-karma",
+    questKey: "karma-mentors",
+    memberQuestId: "karma_mentors",
+    verifiedSessionFastPath: true,
+  });
+
+  const criteria = {
+    product_innovation: 5,
+    customer_traction: 4,
+    founder_grit: 5,
+    colorado_impact: 5,
+    team_culture: 4,
+    market_ambition: 5,
+    momentum: 5,
+  };
+
+  // Email-link flow emits rateAnchor + questKey + memberQuestId on both POST (202) and GET confirm (200)
+  const pendingRes = await handler.fetch(
+    new Request("https://leaderbeard.example/api/ratings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        targetId: "clear-creek-bio",
+        email: "anon-rater@example.org",
+        turnstileToken: "valid-demo-turnstile-token",
+        criteria,
+      }),
+    }),
+    fastEnv,
+  );
+  assert.equal(pendingRes.status, 202);
+  const pendingJson = (await pendingRes.json()) as {
+    rateAnchor: string;
+    questKey: string;
+    memberQuestId: string;
+    previewToken: string;
+  };
+  assert.equal(pendingJson.rateAnchor, "#rate-karma");
+  assert.equal(pendingJson.questKey, "karma-mentors");
+  assert.equal(pendingJson.memberQuestId, "karma_mentors");
+
+  const confirmRes = await handler.fetch(
+    new Request(`https://leaderbeard.example/api/ratings?token=${encodeURIComponent(pendingJson.previewToken)}`),
+    fastEnv,
+  );
+  assert.equal(confirmRes.status, 200);
+  const confirmJson = (await confirmRes.json()) as {
+    rateAnchor: string;
+    questKey: string;
+    memberQuestId: string;
+  };
+  assert.equal(confirmJson.rateAnchor, "#rate-karma");
+  assert.equal(confirmJson.questKey, "karma-mentors");
+  assert.equal(confirmJson.memberQuestId, "karma_mentors");
+
+  // Unconfigured secret fails closed with 401
+  const validToken = await signTestSession(sessionSecret, {
+    email: "member@example.org",
+    emailVerified: true,
+    exp: Math.floor(Date.parse("2026-12-12T12:00:00.000Z") / 1000),
+  });
+  const unconfiguredRes = await handler.fetch(
+    new Request("https://leaderbeard.example/api/ratings", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CS-Verified-Session": validToken,
+      },
+      body: JSON.stringify({
+        targetId: "clear-creek-bio",
+        turnstileToken: "valid-demo-turnstile-token",
+        criteria,
+      }),
+    }),
+    { ...env, TOPIC: "mentors" },
+  );
+  assert.equal(unconfiguredRes.status, 401);
+
+  // Forged token fails closed with 401
+  const forgedRes = await handler.fetch(
+    new Request("https://leaderbeard.example/api/ratings", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CS-Verified-Session": `${validToken.slice(0, -4)}dead`,
+      },
+      body: JSON.stringify({
+        targetId: "clear-creek-bio",
+        turnstileToken: "valid-demo-turnstile-token",
+        criteria,
+      }),
+    }),
+    fastEnv,
+  );
+  assert.equal(forgedRes.status, 401);
+
+  // Expired token fails closed with 401
+  const expiredToken = await signTestSession(sessionSecret, {
+    email: "member@example.org",
+    emailVerified: true,
+    exp: Math.floor(Date.parse("2026-12-10T12:00:00.000Z") / 1000),
+  });
+  const expiredRes = await handler.fetch(
+    new Request("https://leaderbeard.example/api/ratings", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CS-Verified-Session": expiredToken,
+      },
+      body: JSON.stringify({
+        targetId: "clear-creek-bio",
+        turnstileToken: "valid-demo-turnstile-token",
+        criteria,
+      }),
+    }),
+    fastEnv,
+  );
+  assert.equal(expiredRes.status, 401);
+
+  // Cross-origin session submission rejected with 403
+  const crossOriginRes = await handler.fetch(
+    new Request("https://leaderbeard.example/api/ratings", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "https://evil.example",
+        "X-CS-Verified-Session": validToken,
+      },
+      body: JSON.stringify({
+        targetId: "clear-creek-bio",
+        turnstileToken: "valid-demo-turnstile-token",
+        criteria,
+      }),
+    }),
+    fastEnv,
+  );
+  assert.equal(crossOriginRes.status, 403);
+
+  // Valid verified session fast-path upserts directly (200), ignores spoofed body email, and returns quest keys
+  const fastRes = await handler.fetch(
+    new Request("https://leaderbeard.example/api/ratings", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "https://leaderbeard.example",
+        "X-CS-Verified-Session": validToken,
+      },
+      body: JSON.stringify({
+        targetId: "clear-creek-bio",
+        email: "spoofed@example.org",
+        turnstileToken: "valid-demo-turnstile-token",
+        criteria,
+      }),
+    }),
+    fastEnv,
+  );
+  assert.equal(fastRes.status, 200);
+  const fastJson = (await fastRes.json()) as {
+    ok: boolean;
+    status: string;
+    fastPath: boolean;
+    rateAnchor: string;
+    questKey: string;
+    memberQuestId: string;
+  };
+  assert.equal(fastJson.ok, true);
+  assert.equal(fastJson.status, "verified");
+  assert.equal(fastJson.fastPath, true);
+  assert.equal(fastJson.rateAnchor, "#rate-karma");
+  assert.equal(fastJson.questKey, "karma-mentors");
+  assert.equal(fastJson.memberQuestId, "karma_mentors");
+
+  const expectedHash = await sha256Hex("leaderbeard:rater:member@example.org");
+  const spoofedHash = await sha256Hex("leaderbeard:rater:spoofed@example.org");
+  const hashes = (sqlite.prepare("SELECT rater_hash FROM verified_ratings").all() as Array<{ rater_hash: string }>).map(
+    (r) => r.rater_hash,
+  );
+  assert.ok(hashes.includes(expectedHash));
+  assert.equal(hashes.includes(spoofedHash), false);
 });

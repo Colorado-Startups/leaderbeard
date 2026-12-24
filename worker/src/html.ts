@@ -202,6 +202,17 @@ export function renderLeaderboardHtml(
             Turnstile Verification Token (requires Turnstile secret or explicit demo mode)
             <input type="text" name="turnstileToken" placeholder="Enter Turnstile challenge token" minlength="8" maxlength="2048" required />
           </label>`;
+  const questKeyAttr = stats.karmaHook.questKey
+    ? ` data-quest-key="${escapeHtml(stats.karmaHook.questKey)}"`
+    : "";
+  const memberQuestIdAttr = stats.karmaHook.memberQuestId
+    ? ` data-member-quest-id="${escapeHtml(stats.karmaHook.memberQuestId)}"`
+    : "";
+  const fastPathAttr = stats.karmaHook.verifiedSessionFastPath
+    ? ' data-fast-path="verified-member"'
+    : "";
+  const ratingCardAttrs = `id="rate-karma" class="card"${questKeyAttr}${memberQuestIdAttr}${fastPathAttr}`;
+  const ratingFormAttrs = `id="rating-form" method="post" action="/api/ratings"${questKeyAttr}${memberQuestIdAttr}${fastPathAttr}`;
   const rowsHtml = entities.map(renderDirectoryRow).join("");
   const entityOptionsHtml = entities
     .map((e) => `<option value="${escapeHtml(e.id)}">${escapeHtml(e.name)}</option>`)
@@ -497,10 +508,10 @@ export function renderLeaderboardHtml(
     </section>
 
     <section class="grid-2">
-      <div class="card">
+      <div ${ratingCardAttrs}>
         <h2>Rate an Entity (Community Karma)</h2>
-        <p class="muted">One-click email verification and Turnstile prevent brigading. Raw rater emails are hashed and never published.</p>
-        <form id="rating-form" method="post" action="/api/ratings">
+        <p class="muted">Verified community members can rate in one step without an extra confirmation email; anonymous raters confirm via one-click email verification and Turnstile. Raw rater emails are hashed and never published.</p>
+        <form ${ratingFormAttrs}>
           <label>
             Organization
             <select name="targetId" required>${entityOptionsHtml}</select>
@@ -587,6 +598,18 @@ export function renderLeaderboardHtml(
         });
         const data = await res.json();
         ratingStatus.textContent = data.ok ? data.message : (data.error || "Rating submission failed.");
+        if (data.ok) {
+          window.dispatchEvent(new CustomEvent("leaderbeard:karma-rated", {
+            detail: {
+              rateAnchor: data.rateAnchor || "#rate-karma",
+              questKey: data.questKey || ratingForm.dataset.questKey || null,
+              memberQuestId: data.memberQuestId || ratingForm.dataset.memberQuestId || null,
+              targetId: data.targetId || fd.get("targetId"),
+              status: data.status || "pending_verification",
+              fastPath: Boolean(data.fastPath)
+            }
+          }));
+        }
         if (window.turnstile && typeof window.turnstile.reset === "function") {
           window.turnstile.reset();
         }
