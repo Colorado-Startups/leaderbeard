@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Pure state model, 7 Topic Blueprints, Balatro Synergy Deck, 2D Quadrant simulator,
+// Pure state model, 9 Topic Blueprints, Balatro Synergy Deck, 2D Quadrant simulator,
 // 3 Audit Boss Battles, and Anvil Seal verification for Leaderbeard Forge of Standings.
 
 import {

@@ -14,6 +14,7 @@ import { validateDirectoryEntities } from "../../src/validator.ts";
 import {
   buildWorkerKarmaConfig,
   recomputeAggregates,
+  resolveWorkerTopic,
   type D1Database,
   type D1PreparedStatement,
   type D1Result,
@@ -1345,4 +1346,5 @@ test("#rate-karma anchor, stats karmaHook, quest key output, and verified-sessio
   );
   assert.ok(hashes.includes(expectedHash));
   assert.equal(hashes.includes(spoofedHash), false);
+  assert.equal(resolveWorkerTopic("economic-development"), "economic-development");
 });
