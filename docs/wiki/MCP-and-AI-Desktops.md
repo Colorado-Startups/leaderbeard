@@ -1,5 +1,7 @@
 # MCP and AI Desktops
 
+Leaderbeard is an AI-powered Hero Agent and open-source leaderboard engine run by Colorado Startups. Its MCP endpoint is read-only and AI can make mistakes, so verify leaderboard scores, nominations, and Cloudflare changes before publishing.
+
 ```mermaid
 flowchart LR
   SPEC1["MCP 2026-07-28 (server/discover)"] --> CORE["Shared mcp/core.ts"]
@@ -10,7 +12,7 @@ flowchart LR
   CORE --> PACK["16-Surface Config Packager (@colorado-startups/character-kit/registry)"]
 ```
 
-## Live Production Endpoint (`1.0.1`)
+## Live Production Endpoint (`1.0.2`)
 
 Endpoint: `https://coloradostartups.org/mcp/leaderbeard` (OIDC Registry `io.github.Colorado-Startups/leaderbeard`).
 

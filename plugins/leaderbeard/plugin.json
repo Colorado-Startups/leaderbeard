@@ -1,8 +1,8 @@
 {
   "name": "leaderbeard",
   "displayName": "Leaderbeard by Colorado Startups",
-  "version": "1.0.1",
-  "description": "Leaderbeard is an AI agent and open-source leaderboard engine run by Colorado Startups.",
+  "version": "1.0.2",
+  "description": "Leaderbeard is an AI-powered Hero Agent and open-source leaderboard engine run by Colorado Startups. Read-only MCP; AI can make mistakes, so verify scores, nominations, and Cloudflare changes before publishing.",
   "author": {
     "name": "Colorado Startups",
     "url": "https://coloradostartups.org"

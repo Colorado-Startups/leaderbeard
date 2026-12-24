@@ -5,6 +5,7 @@
 import {
   createLeaderbeardCore,
   DISCLOSURE,
+  INSTRUCTIONS,
   runBossTowerOfBabel,
   type BossTowerOfBabelResult,
   type LeaderbeardDataset,
@@ -52,7 +53,7 @@ import type {
   VisibilityMode,
 } from "../../src/types.ts";
 
-export { DISCLOSURE, RATING_TIERS };
+export { DISCLOSURE, INSTRUCTIONS, RATING_TIERS };
 
 export type QuestId = "q0" | "q1" | "q2" | "q3" | "q4" | "q5" | "bosses";
 

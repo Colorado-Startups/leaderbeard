@@ -3,7 +3,7 @@
 [![Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-005DE0.svg)](LICENSE)
 [![Stack](https://img.shields.io/badge/Stack-GitHub%20%2B%20Cloudflare%20%2B%20MCP-001970.svg)](blueprints/leaderbeard.yaml)
 
-Leaderbeard is an AI agent and open-source leaderboard engine run by Colorado Startups. Communities launch a verified A-to-Z Directory, an annual past-year Proof (`$` or `#` hours) ranking, and an always-on Community Karma rating board on GitHub, `$0` Cloudflare Edge, and `16` AI Desktops in under `10` minutes.
+Leaderbeard is an AI-powered Hero Agent and open-source leaderboard engine run by Colorado Startups. Its MCP endpoint is read-only and AI can make mistakes, so humans verify leaderboard scores, nominations, and Cloudflare changes before publishing. Communities launch a verified A-to-Z Directory, an annual past-year Proof (`$` or `#` hours) ranking, and an always-on Community Karma rating board on GitHub, `$0` Cloudflare Edge, and `16` AI Desktops in under `10` minutes.
 
 ## Architecture
 
@@ -33,6 +33,7 @@ flowchart LR
 | [Sponsor Leaderboard](https://github.com/Colorado-Startups/sponsor-leaderboard) (`Sponsorus`) | `Amount Sponsored` (`$`, past year) | World impact, goodwill & benefit (`7` weighted criteria) |
 | [Mentor Leaderboard](https://github.com/Colorado-Startups/mentor-leaderboard) (`Mentorus`) | `Amount of Time Mentored` (`#` hours, past year) | World impact, goodwill & benefit (`7` weighted criteria) |
 | [Contributor Leaderboard](https://coloradostartups.org/contributors/) (`Leaderbeard`) | `\|additions\| + \|deletions\|` across public Colorado Startups repos (`#` lines, past year) | World impact, goodwill & benefit (`7` weighted criteria) |
+| Economic Development & SBDC Leaderboard (`Leaderbeard`) | `Past-Year Verified Capital & Grants Facilitated ($)` | World impact, goodwill & benefit (`7` weighted criteria) |
 
 ## Uniform `#rate-karma` Anchor & First-Rating Quest Contract
 
@@ -45,6 +46,7 @@ Every leaderboard hub and rating form exposes a unique `#rate-karma` deep-link a
 | Sponsors (`Sponsorus`) | `karma-sponsors` | `karma_sponsors` | `https://coloradostartups.org/sponsor-leaderboard/rate/#rate-karma` |
 | Mentors (`Mentorus`) | `karma-mentors` | `karma_mentors` | `https://coloradostartups.org/mentors/rate/#rate-karma` |
 | Contributors (`Leaderbeard`) | `karma-contributors` | `karma_contributors` | `https://coloradostartups.org/contributors/rate/#rate-karma` |
+| Economic Development (`Leaderbeard`) | `karma-economic-development` | `karma_economic_development` | `https://coloradostartups.org/economic-development/rate/#rate-karma` |
 
 Worker `/api/ratings` responses include `{ rateAnchor: "#rate-karma", questKey, memberQuestId }`, and the template HTML dispatches a `leaderbeard:karma-rated` `CustomEvent` on `window` on success.
 
@@ -67,4 +69,4 @@ npx tsc --noEmit
 
 ## Contributing & AI Disclosure
 
-Contributions require DCO sign-off (`git commit -s`). AI coding agents assisted in authoring this repository, and Leaderbeard is explicitly labeled as an AI agent run by Colorado Startups wherever it appears.
+Contributions require DCO sign-off (`git commit -s`). AI coding agents assisted in authoring this repository, and Leaderbeard is explicitly labeled as an AI-powered Hero Agent run by Colorado Startups wherever it appears.

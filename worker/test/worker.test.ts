@@ -208,6 +208,9 @@ test("seeded directory is alphabetically sorted, validator-compliant, and hides 
   const dir = (await dirRes.json()) as DirectoryPayload;
 
   assert.equal(dir.entities.length, 8);
+  assert.ok(dir.aiDisclosure.includes("AI-powered Hero Agent"));
+  assert.ok(dir.aiDisclosure.includes("Read-only"));
+  assert.equal(/ai[-_ ]agents?/i.test(dir.aiDisclosure), false);
   const names = dir.entities.map((e) => e.name);
   const sortedNames = [...names].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase(), "en"));
   assert.deepEqual(names, sortedNames);
@@ -272,6 +275,7 @@ test("seeded directory is alphabetically sorted, validator-compliant, and hides 
   assert.ok(html.includes("3/5 Collecting"));
   assert.ok(html.includes("2D Proof ($) x Community Karma Quadrant"));
   assert.ok(html.includes("Member-gated"));
+  assert.ok(html.includes("AI-powered Hero Agent"));
   assert.equal(html.includes("Rocky Path"), false);
   assert.equal(html.includes("Greedy Goblin"), false);
 });

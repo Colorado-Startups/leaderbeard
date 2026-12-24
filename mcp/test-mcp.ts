@@ -12,6 +12,7 @@ import { packagePlugins } from "../scripts/package-plugins.ts";
 import {
   DEFAULT_LEADERBEARD_DATASET,
   DISCLOSURE,
+  INSTRUCTIONS,
   REGISTRY_NAMESPACE,
   TOOL_NAMES,
   buildProtocolResponseHeaders,
@@ -146,6 +147,12 @@ test("dual-spec MCP: 2026-07-28 server/discover, per-request version metadata, a
   assert.deepEqual(discover.supportedVersions, ["2026-07-28", "2025-06-18"]);
   assert.equal(discover.registryNamespace, REGISTRY_NAMESPACE);
   assert.equal(discover.disclosure, DISCLOSURE);
+  assert.equal(discover.instructions, INSTRUCTIONS);
+  assert.ok(DISCLOSURE.includes("AI-powered Hero Agent"));
+  assert.equal(/ai[-_ ]agents?/i.test(DISCLOSURE), false);
+  assert.ok(INSTRUCTIONS.includes("AI-powered Hero Agent"));
+  assert.ok(INSTRUCTIONS.includes("read-only"));
+  assert.ok(INSTRUCTIONS.includes("can make mistakes"));
   const discoverAuth = discover.auth as Record<string, unknown>;
   assert.equal(discoverAuth.mode, "public-read-only");
   assert.equal("protectedResourceMetadataPath" in discoverAuth, false);
@@ -184,7 +191,7 @@ test("dual-spec MCP: 2026-07-28 server/discover, per-request version metadata, a
   const init = initRes?.result as Record<string, unknown>;
   assert.equal(init.protocolVersion, "2025-06-18");
   assert.equal((init.serverInfo as Record<string, unknown>).name, "leaderbeard");
-  assert.equal(init.instructions, DISCLOSURE);
+  assert.equal(init.instructions, INSTRUCTIONS);
 
   // Notifications return null
   assert.equal(core.handleMessage({ jsonrpc: "2.0", method: "notifications/initialized" }), null);
@@ -264,6 +271,7 @@ test("all 6 read-only tools work and preserve top-public and Proof privacy bound
     runtimes: Array<{ type: string; auth: { type: string }; spec: { url: string } }>;
   };
   assert.equal(m365Manifest.schema_version, "v2.4");
+  assert.ok(m365Manifest.description_for_human.includes("AI-powered Hero Agent"));
   assert.ok(m365Manifest.description_for_human.includes("Colorado Startups"));
   assert.equal(m365Manifest.runtimes[0]?.type, "RemoteMCPServer");
   assert.equal(m365Manifest.runtimes[0]?.auth.type, "None");
@@ -403,11 +411,15 @@ test("13-surface packager emits all 13 AI Desktops and blocks .cn and PRC-hosted
 test("registry manifests and plugin descriptors match strict namespace and disclosure", () => {
   const serverJson = JSON.parse(readFileSync("server.json", "utf8")) as {
     name: string;
+    version: string;
     description: string;
     remotes: Array<{ url: string }>;
   };
   assert.equal(serverJson.name, "io.github.Colorado-Startups/leaderbeard");
+  assert.equal(serverJson.version, "1.0.2");
   assert.ok(serverJson.description.length <= 100, `server.json description too long: ${serverJson.description.length}`);
+  assert.ok(serverJson.description.includes("AI-powered Hero Agent"));
+  assert.ok(serverJson.description.includes("read-only"));
   validateSafeMcpEndpoint(serverJson.remotes[0]!.url);
 
   const marketplace = JSON.parse(readFileSync(".claude-plugin/marketplace.json", "utf8")) as {
@@ -420,6 +432,7 @@ test("registry manifests and plugin descriptors match strict namespace and discl
     description: string;
   };
   assert.equal(pluginJson.name, "leaderbeard");
+  assert.ok(pluginJson.description.includes("AI-powered Hero Agent"));
   assert.ok(pluginJson.description.includes("Colorado Startups"));
 
   const mcpJson = JSON.parse(readFileSync("plugins/leaderbeard/.mcp.json", "utf8")) as {

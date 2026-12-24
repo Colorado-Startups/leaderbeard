@@ -4,13 +4,13 @@
 
 project:
   name: leaderbeard
-  version: "1.0.1"
+  version: "1.0.2"
   architecture: cloudflare_native
   ecosystems:
     - github
     - cloudflare_free_edge
     - ai_desktop_mcp
-  ai_disclosure: "Leaderbeard is an AI agent and open-source leaderboard engine run by Colorado Startups."
+  ai_disclosure: "Leaderbeard is an AI-powered Hero Agent and open-source leaderboard engine run by Colorado Startups. Read-only over MCP; AI can make mistakes, so verify leaderboard scores, nominations, and Cloudflare changes before publishing."
 
 scoring_defaults:
   directory:

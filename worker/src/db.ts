@@ -192,7 +192,7 @@ export interface DirectoryPayload {
 }
 
 export const AI_DISCLOSURE =
-  "Leaderbeard is an AI agent and open-source leaderboard engine run by Colorado Startups.";
+  "Leaderbeard is an AI-powered Hero Agent and open-source leaderboard engine run by Colorado Startups. Read-only over MCP; AI can make mistakes, so humans verify scores, nominations, and Cloudflare changes before publishing.";
 
 const VALID_TOPICS: ReadonlySet<TopicKind> = new Set([
   "startups",
