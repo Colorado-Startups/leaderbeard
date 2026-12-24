@@ -16,12 +16,12 @@ Endpoint: `https://coloradostartups.org/mcp/leaderbeard` (OIDC Registry `io.gith
 
 | Tool | Purpose |
 | --- | --- |
-| `search_directory` | Filter Colorado Startup, Investor, Community Sponsor, Mentor, and Contributor directories by query, category, and region |
-| `entity_profile` | Fetch first-party profile, Proof readiness, and Bayesian Community Karma standing |
-| `proof_leaderboard_status` | Query March-to-April verified Proof (`$` / `#`) status, live Contributor volume status, and 90-day purge rules |
-| `karma_leaderboard` | Query Bayesian + 24-month decayed Community Karma tiers across startups, investors, sponsors, mentors, and contributors |
+| `search_directory` | Filter Colorado Startup, Investor, Community Sponsor, Mentor, and Contributor directories by query, category, and region (`economic-development` exposure tracked in `website#509`) |
+| `entity_profile` | Fetch first-party profile, Proof readiness, and Bayesian Community Karma standing (`economic-development` exposure tracked in `website#509`) |
+| `proof_leaderboard_status` | Query March-to-April verified Proof (`$` / `#`) status, live Contributor volume status, and 90-day purge rules (`economic-development` exposure tracked in `website#509`) |
+| `karma_leaderboard` | Query Bayesian + 24-month decayed Community Karma tiers across startups, investors, sponsors, mentors, and contributors (`economic-development` tool enum tracked in `website#509`) |
 | `contributor_leaderboard` | Rank public Colorado Startups GitHub contributors by `\|additions\| + \|deletions\|` and attach live World Impact Karma |
-| `leaderboard_stats` | Summarize entity counts across all 5 leaderboards and regions |
+| `leaderboard_stats` | Summarize entity counts across all 6 leaderboards and regions (`economic-development` exposure tracked in `website#509`) |
 
 ## Standalone Community Template Tools (`mcp/`)
 

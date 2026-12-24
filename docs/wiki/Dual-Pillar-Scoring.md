@@ -16,8 +16,9 @@ flowchart LR
 | Caution Tiers | `< 2.80` (`Rocky Path`, `Greedy Goblin`) | Member-gated by default in `top-public` mode |
 | Raw Proof Purge | `90` days post-publish | Deletes private intake sheets while keeping verified aggregates |
 | Anchor & Quest Hook | `#rate-karma` | Uniform deep-link anchor with `karma-<topic>` (`karma_<topic>` in D1) and verified-member fast-path |
+| Claiming Hooks (`claiming`) | Optional (`ClaimingConfig`) | `enabled`, `claimUrl`, `certificationRequired`, and `allowIndividuals` in `src/types.ts` and `schemas/leaderboard.config.schema.json` |
 
-## Five Leaderboard Quest Keys
+## Six Leaderboard Quest Keys
 
 | Topic | `questKey` | `memberQuestId` |
 | --- | --- | --- |
@@ -26,3 +27,4 @@ flowchart LR
 | `sponsors` | `karma-sponsors` | `karma_sponsors` |
 | `mentors` | `karma-mentors` | `karma_mentors` |
 | `contributors` | `karma-contributors` | `karma_contributors` |
+| `economic-development` | `karma-economic-development` | `karma_economic_development` |
