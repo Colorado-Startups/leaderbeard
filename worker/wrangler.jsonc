@@ -39,6 +39,7 @@
     "SITE_URL": "https://leaderbeard-demo.coloradostartups.workers.dev",
     "TOPIC": "startups",
     "KEEPER_NAME": "Leaderbeard",
-    "VISIBILITY_MODE": "top-public"
+    "VISIBILITY_MODE": "top-public",
+    "AUTH_MODE": "account-required"
   }
 }

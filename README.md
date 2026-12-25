@@ -37,7 +37,7 @@ flowchart LR
 
 ## Uniform `#rate-karma` Anchor & First-Rating Quest Contract
 
-Every leaderboard hub and rating form exposes a unique `#rate-karma` deep-link anchor above or on the World Impact Karma form, with `data-quest-key`, `data-member-quest-id`, and `data-fast-path="verified-member"`. Verified community members complete their first rating in one step without an extra confirmation email; anonymous raters stay on the Turnstile plus one-click email token flow.
+Every leaderboard hub and rating form exposes a unique `#rate-karma` deep-link anchor above or on the World Impact Karma form, with `data-quest-key`, `data-member-quest-id`, and `data-auth-mode="account-required"`. Default `AUTH_MODE=account-required` requires a verified account session (`X-CS-Verified-Session` with immutable `sub`), stores one updatable rating per entity per account across email changes and editions (`SHA-256("leaderbeard:rater:sub:<sub>")`), and prefills existing scores anytime via `GET /api/ratings/mine`. Set `AUTH_MODE=email-token` only when you need the legacy Turnstile plus one-click email token fallback.
 
 | Board | `questKey` | `memberQuestId` (D1) | Canonical Rate Anchor |
 | --- | --- | --- | --- |
