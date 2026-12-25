@@ -18,12 +18,12 @@ Endpoint: `https://coloradostartups.org/mcp/leaderbeard` (OIDC Registry `io.gith
 
 | Tool | Purpose |
 | --- | --- |
-| `search_directory` | Filter Colorado Startup, Investor, Community Sponsor, Mentor, and Contributor directories by query, category, and region (`economic-development` exposure tracked in `website#509`) |
-| `entity_profile` | Fetch first-party profile, Proof readiness, and Bayesian Community Karma standing (`economic-development` exposure tracked in `website#509`) |
-| `proof_leaderboard_status` | Query March-to-April verified Proof (`$` / `#`) status, live Contributor volume status, and 90-day purge rules (`economic-development` exposure tracked in `website#509`) |
-| `karma_leaderboard` | Query Bayesian + 24-month decayed Community Karma tiers across startups, investors, sponsors, mentors, and contributors (`economic-development` tool enum tracked in `website#509`) |
+| `search_directory` | Filter Colorado Startup, Investor, Community Sponsor, Mentor, Economic Development & SBDC, and Contributor directories by query, category, and region |
+| `entity_profile` | Fetch first-party profile, Proof readiness, and Bayesian Community Karma standing across all 6 leaderboards (including `economic-development`) |
+| `proof_leaderboard_status` | Query March-to-April verified Proof (`$` / `#`) status (including `economic-development`), live Contributor volume status, and 90-day purge rules |
+| `karma_leaderboard` | Query Bayesian + 24-month decayed Community Karma tiers across startups, investors, sponsors, mentors, economic development & SBDC, and contributors |
 | `contributor_leaderboard` | Rank public Colorado Startups GitHub contributors by `\|additions\| + \|deletions\|` and attach live World Impact Karma |
-| `leaderboard_stats` | Summarize entity counts across all 6 leaderboards and regions (`economic-development` exposure tracked in `website#509`) |
+| `leaderboard_stats` | Summarize entity counts across all 6 leaderboards (including `economic_development`) and regions |
 
 ## Standalone Community Template Tools (`mcp/`)
 
