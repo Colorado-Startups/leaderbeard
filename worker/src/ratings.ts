@@ -217,6 +217,7 @@ export async function verifySessionToken(
   const rec = parsed as Record<string, unknown>;
   if (rec["emailVerified"] !== true) return null;
   const hasSub = isValidSubjectKey(rec["sub"]);
+  if (rec["sub"] !== undefined && !hasSub) return null;
   const hasEmail = isValidEmailSyntax(rec["email"]);
   if (!hasSub && !hasEmail) return null;
   const exp = rec["exp"];
@@ -226,9 +227,8 @@ export async function verifySessionToken(
   }
 
   const normalizedEmail = hasEmail ? (rec["email"] as string).trim().toLowerCase() : undefined;
-  const sub = hasSub ? (rec["sub"] as string).trim() : normalizedEmail!;
   return {
-    sub,
+    sub: hasSub ? (rec["sub"] as string).trim() : normalizedEmail!,
     ...(normalizedEmail ? { email: normalizedEmail } : {}),
     emailVerified: true,
     exp,
@@ -236,6 +236,11 @@ export async function verifySessionToken(
 }
 
 async function computeSessionRaterHash(session: VerifiedSessionPayload): Promise<string> {
+  // Keep email-only fallback sessions in the same namespace as email-token ratings
+  // so email-token mode cannot create duplicate rows for one email.
+  if (session.email && session.sub === session.email) {
+    return sha256Hex(`leaderbeard:rater:${session.email}`);
+  }
   return sha256Hex(`leaderbeard:rater:sub:${session.sub}`);
 }
 

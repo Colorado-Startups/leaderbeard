@@ -1350,8 +1350,8 @@ test("#rate-karma anchor, stats karmaHook, quest key output, and verified-sessio
   assert.equal(fastJson.questKey, "karma-mentors");
   assert.equal(fastJson.memberQuestId, "karma_mentors");
 
-  const expectedHash = await sha256Hex("leaderbeard:rater:sub:member@example.org");
-  const spoofedHash = await sha256Hex("leaderbeard:rater:sub:spoofed@example.org");
+  const expectedHash = await sha256Hex("leaderbeard:rater:member@example.org");
+  const spoofedHash = await sha256Hex("leaderbeard:rater:spoofed@example.org");
   const hashes = (sqlite.prepare("SELECT rater_hash FROM verified_ratings").all() as Array<{ rater_hash: string }>).map(
     (r) => r.rater_hash,
   );
@@ -1403,6 +1403,21 @@ test("account-required default rejects anonymous POST with 401, keys ratings by 
     reqEnv,
   );
   assert.equal(anonRes.status, 401);
+
+  // Malformed non-undefined sub must fail closed with 401 rather than falling back to email.
+  const badSubToken = await signTestSession(sessionSecret, {
+    sub: "bad sub with spaces",
+    email: "first@example.org",
+    emailVerified: true,
+    exp: Math.floor(Date.parse("2026-12-12T12:00:00.000Z") / 1000),
+  });
+  const badSubRes = await handler.fetch(
+    new Request("https://leaderbeard.example/api/ratings/mine?targetId=clear-creek-bio", {
+      headers: { "X-CS-Verified-Session": badSubToken },
+    }),
+    reqEnv,
+  );
+  assert.equal(badSubRes.status, 401);
 
   // GET /api/ratings/mine rejects guest with 401.
   const mineGuest = await handler.fetch(

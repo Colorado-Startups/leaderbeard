@@ -591,23 +591,47 @@ export function renderLeaderboardHtml(
       const targetSelect = ratingForm.querySelector('select[name="targetId"]');
       const sessionToken = window.__CS_VERIFIED_SESSION__ || null;
 
+      let loadSeq = 0;
+
+      function resetCriteriaInputs() {
+        for (const input of ratingForm.querySelectorAll('input[name^="criterion_"]')) {
+          input.value = "5";
+        }
+        if (ratingSubmitBtn) {
+          ratingSubmitBtn.textContent = authMode === "account-required" ? "Submit Rating" : "Send One-Click Verification Link";
+        }
+        if (ratingStatus) ratingStatus.textContent = "";
+      }
+
       async function loadExistingRating(targetId) {
-        if (!sessionToken || !targetId) return;
-        const res = await fetch("/api/ratings/mine?targetId=" + encodeURIComponent(targetId), {
-          headers: { "X-CS-Verified-Session": sessionToken }
-        });
-        if (!res.ok) return;
-        const data = await res.json();
-        if (data.ok && data.rating && data.rating.criteria) {
-          for (const [k, v] of Object.entries(data.rating.criteria)) {
-            const input = ratingForm.querySelector('input[name="criterion_' + k + '"]');
-            if (input) input.value = String(v);
+        if (!sessionToken || !targetId) {
+          resetCriteriaInputs();
+          return;
+        }
+        const seq = ++loadSeq;
+        try {
+          const res = await fetch("/api/ratings/mine?targetId=" + encodeURIComponent(targetId), {
+            headers: { "X-CS-Verified-Session": sessionToken }
+          });
+          if (seq !== loadSeq) return;
+          if (!res.ok) {
+            resetCriteriaInputs();
+            return;
           }
-          if (ratingSubmitBtn) ratingSubmitBtn.textContent = "Update Rating";
-          if (ratingStatus) ratingStatus.textContent = "Loaded your existing rating. Update anytime.";
-        } else {
-          if (ratingSubmitBtn) ratingSubmitBtn.textContent = authMode === "account-required" ? "Submit Rating" : "Send One-Click Verification Link";
-          if (ratingStatus) ratingStatus.textContent = "";
+          const data = await res.json();
+          if (seq !== loadSeq) return;
+          if (data.ok && data.rating && data.rating.criteria) {
+            for (const [k, v] of Object.entries(data.rating.criteria)) {
+              const input = ratingForm.querySelector('input[name="criterion_' + k + '"]');
+              if (input) input.value = String(v);
+            }
+            if (ratingSubmitBtn) ratingSubmitBtn.textContent = "Update Rating";
+            if (ratingStatus) ratingStatus.textContent = "Loaded your existing rating. Update anytime.";
+          } else {
+            resetCriteriaInputs();
+          }
+        } catch {
+          if (seq === loadSeq) resetCriteriaInputs();
         }
       }
 
