@@ -148,6 +148,7 @@ function createMemoryR2Bucket(): { bucket: R2Bucket; objects: Map<string, string
 function setupTestHarness(options: {
   nowIso?: string;
   topic?: string;
+  authMode?: "account-required" | "email-token";
   turnstileSecret?: string;
   emailWebhookUrl?: string;
   allowDemoPreview?: boolean;
@@ -181,6 +182,7 @@ function setupTestHarness(options: {
     EMAIL_WEBHOOK_URL: options.emailWebhookUrl,
     ALLOW_DEMO_TOKEN_PREVIEW: options.allowDemoPreview ? "true" : undefined,
     DEMO_ALLOW_TEST_TOKENS: options.demoAllowTestTokens ? "1" : undefined,
+    AUTH_MODE: options.authMode,
   };
 
   const handler = createWorkerHandler({
@@ -301,6 +303,7 @@ test("read path enforces top-public caution gating even if aggregate row was sto
 
 test("zero PII or raw USD figures leak across public HTML and JSON endpoints", async () => {
   const { sqlite, env, handler } = setupTestHarness({
+    authMode: "email-token",
     allowDemoPreview: true,
     demoAllowTestTokens: true,
   });
@@ -446,7 +449,7 @@ test("zero PII or raw USD figures leak across public HTML and JSON endpoints", a
 });
 
 test("Turnstile fails closed when unconfigured and rejects oversized or failed tokens", async () => {
-  const unconfigured = setupTestHarness();
+  const unconfigured = setupTestHarness({ authMode: "email-token" });
   const failClosedRatings = await unconfigured.handler.fetch(
     new Request("https://leaderbeard.example/api/ratings", {
       method: "POST",
@@ -486,6 +489,7 @@ test("Turnstile fails closed when unconfigured and rejects oversized or failed t
   assert.equal(failClosedProof.status, 503);
 
   const { env, handler } = setupTestHarness({
+    authMode: "email-token",
     turnstileSecret: "test-secret-for-mock-fetch",
     fetchImpl: async () => Response.json({ success: false }),
   });
@@ -561,6 +565,7 @@ test("Turnstile fails closed when unconfigured and rejects oversized or failed t
 
 test("email webhook failure deletes issued token and invalid expiry is rejected", async () => {
   const noMailer = setupTestHarness({
+    authMode: "email-token",
     turnstileSecret: "test-secret",
     fetchImpl: async () => Response.json({ success: true }),
   });
@@ -588,6 +593,7 @@ test("email webhook failure deletes issued token and invalid expiry is rejected"
   assert.equal(noMailerRes.status, 503);
 
   const failedWebhook = setupTestHarness({
+    authMode: "email-token",
     turnstileSecret: "test-secret",
     emailWebhookUrl: "https://mailer.example/send",
     fetchImpl: async (input: string) => {
@@ -1148,6 +1154,7 @@ async function signTestSession(
 
 test("#rate-karma anchor, stats karmaHook, quest key output, and verified-session fast-path", async () => {
   const { sqlite, env, handler } = setupTestHarness({
+    authMode: "email-token",
     demoAllowTestTokens: true,
     allowDemoPreview: true,
   });
@@ -1343,12 +1350,148 @@ test("#rate-karma anchor, stats karmaHook, quest key output, and verified-sessio
   assert.equal(fastJson.questKey, "karma-mentors");
   assert.equal(fastJson.memberQuestId, "karma_mentors");
 
-  const expectedHash = await sha256Hex("leaderbeard:rater:member@example.org");
-  const spoofedHash = await sha256Hex("leaderbeard:rater:spoofed@example.org");
+  const expectedHash = await sha256Hex("leaderbeard:rater:sub:member@example.org");
+  const spoofedHash = await sha256Hex("leaderbeard:rater:sub:spoofed@example.org");
   const hashes = (sqlite.prepare("SELECT rater_hash FROM verified_ratings").all() as Array<{ rater_hash: string }>).map(
     (r) => r.rater_hash,
   );
   assert.ok(hashes.includes(expectedHash));
   assert.equal(hashes.includes(spoofedHash), false);
   assert.equal(resolveWorkerTopic("economic-development"), "economic-development");
+});
+
+test("account-required default rejects anonymous POST with 401, keys ratings by sub across email change, and serves GET /api/ratings/mine", async () => {
+  const { sqlite, env, handler } = setupTestHarness({
+    demoAllowTestTokens: true,
+    allowDemoPreview: true,
+  });
+  const sessionSecret = "unit-test-account-required-secret";
+  const reqEnv: WorkerEnv = {
+    ...env,
+    TOPIC: "startups",
+    VERIFIED_SESSION_SECRET: sessionSecret,
+  };
+
+  // Default HTML omits email input and shows account-required banner.
+  const html = await handler.fetch(new Request("https://leaderbeard.example/"), reqEnv).then((r) => r.text());
+  assert.ok(html.includes('data-auth-mode="account-required"'));
+  assert.ok(html.includes('id="rating-auth-banner"'));
+  assert.equal(html.includes('name="email"'), false);
+
+  const criteria = {
+    product_innovation: 4,
+    customer_traction: 4,
+    founder_grit: 4,
+    colorado_impact: 4,
+    team_culture: 4,
+    market_ambition: 4,
+    momentum: 4,
+  };
+
+  // Anonymous email submission is rejected with 401 in default account-required mode.
+  const anonRes = await handler.fetch(
+    new Request("https://leaderbeard.example/api/ratings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        targetId: "clear-creek-bio",
+        email: "anon@example.org",
+        turnstileToken: "valid-demo-turnstile-token",
+        criteria,
+      }),
+    }),
+    reqEnv,
+  );
+  assert.equal(anonRes.status, 401);
+
+  // GET /api/ratings/mine rejects guest with 401.
+  const mineGuest = await handler.fetch(
+    new Request("https://leaderbeard.example/api/ratings/mine?targetId=clear-creek-bio"),
+    reqEnv,
+  );
+  assert.equal(mineGuest.status, 401);
+
+  const subToken1 = await signTestSession(sessionSecret, {
+    sub: "usr_immutable_001",
+    email: "first@example.org",
+    emailVerified: true,
+    exp: Math.floor(Date.parse("2026-12-12T12:00:00.000Z") / 1000),
+  });
+  const subToken2 = await signTestSession(sessionSecret, {
+    sub: "usr_immutable_001",
+    email: "changed@example.org",
+    emailVerified: true,
+    exp: Math.floor(Date.parse("2026-12-12T12:00:00.000Z") / 1000),
+  });
+
+  // Before rating, /api/ratings/mine returns { ok: true, rating: null }.
+  const mineEmpty = await handler
+    .fetch(
+      new Request("https://leaderbeard.example/api/ratings/mine?targetId=clear-creek-bio", {
+        headers: { "X-CS-Verified-Session": subToken1 },
+      }),
+      reqEnv,
+    )
+    .then((r) => r.json() as Promise<{ ok: boolean; rating: unknown }>);
+  assert.deepEqual(mineEmpty, { ok: true, rating: null });
+
+  // First rating with first@example.org.
+  const firstRes = await handler.fetch(
+    new Request("https://leaderbeard.example/api/ratings", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "https://leaderbeard.example",
+        "X-CS-Verified-Session": subToken1,
+      },
+      body: JSON.stringify({
+        targetId: "clear-creek-bio",
+        turnstileToken: "valid-demo-turnstile-token",
+        criteria,
+      }),
+    }),
+    reqEnv,
+  );
+  assert.equal(firstRes.status, 200);
+
+  // Second rating after email change with the same immutable sub updates in place (count stays 1).
+  const updatedCriteria = { ...criteria, momentum: 5, product_innovation: 5 };
+  const secondRes = await handler.fetch(
+    new Request("https://leaderbeard.example/api/ratings", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "https://leaderbeard.example",
+        "X-CS-Verified-Session": subToken2,
+      },
+      body: JSON.stringify({
+        targetId: "clear-creek-bio",
+        turnstileToken: "valid-demo-turnstile-token",
+        criteria: updatedCriteria,
+      }),
+    }),
+    reqEnv,
+  );
+  assert.equal(secondRes.status, 200);
+
+  const expectedSubHash = await sha256Hex("leaderbeard:rater:sub:usr_immutable_001");
+  const subRows = sqlite
+    .prepare("SELECT rater_hash, criteria_json FROM verified_ratings WHERE target_id = 'clear-creek-bio' AND rater_hash = ?")
+    .all(expectedSubHash) as Array<{ rater_hash: string; criteria_json: string }>;
+  assert.equal(subRows.length, 1);
+  assert.equal(JSON.parse(subRows[0]!.criteria_json).momentum, 5);
+
+  const mineAfterRes = await handler.fetch(
+    new Request("https://leaderbeard.example/api/ratings/mine?targetId=clear-creek-bio", {
+      headers: { "X-CS-Verified-Session": subToken2 },
+    }),
+    reqEnv,
+  );
+  assert.equal(mineAfterRes.status, 200);
+  const mineText = await mineAfterRes.text();
+  assert.equal(mineText.includes("rater_hash"), false);
+  const mineAfter = JSON.parse(mineText) as { ok: boolean; rating: { targetId: string; criteria: Record<string, number> } };
+  assert.equal(mineAfter.ok, true);
+  assert.equal(mineAfter.rating.targetId, "clear-creek-bio");
+  assert.equal(mineAfter.rating.criteria.momentum, 5);
 });

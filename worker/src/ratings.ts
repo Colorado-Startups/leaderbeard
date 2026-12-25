@@ -7,6 +7,7 @@ import type { KarmaConfig } from "../../src/types.ts";
 import {
   entityExists,
   recomputeAggregates,
+  resolveAuthMode,
   resolveWorkerProofUnit,
   resolveWorkerTopic,
   type WorkerEnv,
@@ -175,9 +176,16 @@ async function hmacSha256Hex(secret: string, message: string): Promise<string> {
 }
 
 export interface VerifiedSessionPayload {
-  readonly email: string;
+  readonly sub: string;
+  readonly email?: string;
   readonly emailVerified: true;
   readonly exp: number;
+}
+
+function isValidSubjectKey(raw: unknown): raw is string {
+  if (typeof raw !== "string") return false;
+  const trimmed = raw.trim();
+  return trimmed.length > 0 && trimmed.length <= 128 && !/[\s\u0000-\u001f\u007f]/.test(trimmed);
 }
 
 export async function verifySessionToken(
@@ -208,18 +216,103 @@ export async function verifySessionToken(
 
   const rec = parsed as Record<string, unknown>;
   if (rec["emailVerified"] !== true) return null;
-  if (!isValidEmailSyntax(rec["email"])) return null;
+  const hasSub = isValidSubjectKey(rec["sub"]);
+  const hasEmail = isValidEmailSyntax(rec["email"]);
+  if (!hasSub && !hasEmail) return null;
   const exp = rec["exp"];
   const nowSec = Date.parse(nowIso) / 1000;
   if (typeof exp !== "number" || !Number.isFinite(exp) || !Number.isFinite(nowSec) || exp <= nowSec) {
     return null;
   }
 
+  const normalizedEmail = hasEmail ? (rec["email"] as string).trim().toLowerCase() : undefined;
+  const sub = hasSub ? (rec["sub"] as string).trim() : normalizedEmail!;
   return {
-    email: rec["email"].trim().toLowerCase(),
+    sub,
+    ...(normalizedEmail ? { email: normalizedEmail } : {}),
     emailVerified: true,
     exp,
   };
+}
+
+async function computeSessionRaterHash(session: VerifiedSessionPayload): Promise<string> {
+  return sha256Hex(`leaderbeard:rater:sub:${session.sub}`);
+}
+
+interface ExistingRatingRow {
+  readonly target_id: string;
+  readonly score: number;
+  readonly criteria_json: string;
+  readonly verified_at: string;
+  readonly created_at: string;
+}
+
+export async function handleMyRatingRequest(
+  request: Request,
+  env: WorkerEnv,
+  karmaConfig: KarmaConfig,
+  nowIso: string = new Date().toISOString(),
+): Promise<Response> {
+  if (request.method !== "GET") {
+    return Response.json({ ok: false, error: "Method not allowed." }, { status: 405, headers: { "Cache-Control": "no-store" } });
+  }
+  const rawSession = request.headers.get("X-CS-Verified-Session")?.trim() ?? "";
+  const verifiedSession = await verifySessionToken(rawSession, env.VERIFIED_SESSION_SECRET, nowIso);
+  if (!verifiedSession) {
+    return Response.json(
+      { ok: false, error: "Verified account session is required." },
+      { status: 401, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+  const url = new URL(request.url);
+  const targetId = url.searchParams.get("targetId")?.trim() ?? "";
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(targetId)) {
+    return Response.json(
+      { ok: false, error: "Valid kebab-case targetId is required." },
+      { status: 400, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  const raterHash = await computeSessionRaterHash(verifiedSession);
+  const row = await env.DB
+    .prepare(
+      "SELECT target_id, score, criteria_json, verified_at, created_at FROM verified_ratings WHERE target_id = ? AND rater_hash = ?",
+    )
+    .bind(targetId, raterHash)
+    .first<ExistingRatingRow>();
+
+  if (!row) {
+    return Response.json({ ok: true, rating: null }, { status: 200, headers: { "Cache-Control": "no-store" } });
+  }
+
+  let criteria: Record<string, number> = {};
+  try {
+    const parsed: unknown = JSON.parse(row.criteria_json);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      for (const c of karmaConfig.criteria) {
+        const val = (parsed as Record<string, unknown>)[c.id];
+        if (typeof val === "number" && Number.isFinite(val) && val >= 1 && val <= 5) {
+          criteria[c.id] = val;
+        }
+      }
+    }
+  } catch {
+    criteria = {};
+  }
+
+  return Response.json(
+    {
+      ok: true,
+      rating: {
+        targetId: row.target_id,
+        score: row.score,
+        criteria,
+        verifiedAt: row.verified_at,
+        createdAt: row.created_at,
+      },
+    },
+    { status: 200, headers: { "Cache-Control": "no-store" } },
+  );
 }
 
 function karmaHookFields(karmaHook: KarmaHookMeta): Record<string, unknown> {
@@ -355,14 +448,16 @@ export async function handleRatingsRequest(
     return Response.json({ ok: false, error: "Valid kebab-case targetId is required." }, { status: 400 });
   }
 
+  const authMode = resolveAuthMode(env.AUTH_MODE);
   const headerSession = request.headers.get("X-CS-Verified-Session");
   const bodySession = typeof record["verifiedSession"] === "string" ? record["verifiedSession"] : null;
   const rawSessionToken = (headerSession ?? bodySession)?.trim() ?? "";
-  const usingFastPath = headerSession !== null || record["verifiedSession"] !== undefined;
+  const usingSession =
+    authMode === "account-required" || headerSession !== null || record["verifiedSession"] !== undefined;
   const karmaHook = buildKarmaHookMeta(resolveWorkerTopic(env.TOPIC), true);
 
   let verifiedSession: VerifiedSessionPayload | null = null;
-  if (usingFastPath) {
+  if (usingSession) {
     const originHeader = request.headers.get("Origin");
     if (originHeader && originHeader !== url.origin) {
       return Response.json({ ok: false, error: "Cross-origin session rating rejected." }, { status: 403 });
@@ -370,7 +465,7 @@ export async function handleRatingsRequest(
     verifiedSession = await verifySessionToken(rawSessionToken, env.VERIFIED_SESSION_SECRET, nowIso);
     if (!verifiedSession) {
       return Response.json(
-        { ok: false, error: "Verified member session is invalid, expired, or not configured." },
+        { ok: false, error: "Verified account session is required to rate." },
         { status: 401 },
       );
     }
@@ -405,7 +500,7 @@ export async function handleRatingsRequest(
       return Response.json({ ok: false, error: `Unknown directory entity: ${targetId}` }, { status: 404 });
     }
     const score = weightedCriterionScore(karmaConfig.criteria, criteria);
-    const raterHash = await sha256Hex(`leaderbeard:rater:${verifiedSession.email}`);
+    const raterHash = await computeSessionRaterHash(verifiedSession);
     const ratingId = crypto.randomUUID();
     await env.DB
       .prepare(

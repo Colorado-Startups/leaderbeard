@@ -10,6 +10,7 @@ import {
   buildWorkerKarmaConfig,
   getPublicDirectory,
   recomputeAggregates,
+  resolveAuthMode,
   resolveWorkerProofUnit,
   resolveWorkerTopic,
   writePublicSnapshotToR2,
@@ -24,7 +25,7 @@ import {
   resolveSafeMcpEndpointUrl,
 } from "./mcp.ts";
 import { handleProofIntake, purgeExpiredProofSubmissions } from "./proof-intake.ts";
-import { handleRatingsRequest, type FetchLike } from "./ratings.ts";
+import { handleMyRatingRequest, handleRatingsRequest, type FetchLike } from "./ratings.ts";
 
 export interface WorkerDeps {
   readonly now?: () => string;
@@ -87,6 +88,7 @@ export function createWorkerHandler(deps: WorkerDeps = {}): WorkerHandler {
             karmaConfig,
             env.TURNSTILE_SITE_KEY,
             proofUnit,
+            resolveAuthMode(env.AUTH_MODE),
           );
           return new Response(html, {
             status: 200,
@@ -165,6 +167,10 @@ export function createWorkerHandler(deps: WorkerDeps = {}): WorkerHandler {
             resolveWorkerProofUnit(env.TOPIC),
           );
           return jsonWithHeaders(buildStatsPayload(env, entities, karmaConfig, nowIso));
+        }
+
+        if (url.pathname === "/api/ratings/mine") {
+          return await handleMyRatingRequest(request, env, karmaConfig, nowIso);
         }
 
         if (url.pathname === "/api/ratings") {

@@ -2,7 +2,7 @@
 // Light-only #001970 navy-floor HTML renderer for Directory A-Z, Proof ($), Karma, Leagues, Quorum Shields, and 2D Quadrant.
 
 import type { KarmaConfig, QuadrantId } from "../../src/types.ts";
-import { AI_DISCLOSURE, type LeagueRow, type PublicEntityRecord, type StatsPayload } from "./db.ts";
+import { AI_DISCLOSURE, type AuthMode, type LeagueRow, type PublicEntityRecord, type StatsPayload } from "./db.ts";
 
 function escapeHtml(raw: string): string {
   return raw
@@ -189,8 +189,10 @@ export function renderLeaderboardHtml(
   karmaConfig: KarmaConfig,
   turnstileSiteKey?: string,
   proofUnit: "usd" | "hours" = "usd",
+  authMode: AuthMode = "account-required",
 ): string {
   const isHours = proofUnit === "hours";
+  const isAccountRequired = authMode === "account-required";
   const unitBadge = isHours ? "# hours" : "$";
   const cleanSiteKey = turnstileSiteKey?.trim() ?? "";
   const turnstileScriptHtml = cleanSiteKey
@@ -212,7 +214,7 @@ export function renderLeaderboardHtml(
     ? ' data-fast-path="verified-member"'
     : "";
   const ratingCardAttrs = `id="rate-karma" class="card"${questKeyAttr}${memberQuestIdAttr}${fastPathAttr}`;
-  const ratingFormAttrs = `id="rating-form" method="post" action="/api/ratings"${questKeyAttr}${memberQuestIdAttr}${fastPathAttr}`;
+  const ratingFormAttrs = `id="rating-form" method="post" action="/api/ratings" data-auth-mode="${authMode}"${questKeyAttr}${memberQuestIdAttr}${fastPathAttr}`;
   const rowsHtml = entities.map(renderDirectoryRow).join("");
   const entityOptionsHtml = entities
     .map((e) => `<option value="${escapeHtml(e.id)}">${escapeHtml(e.name)}</option>`)
@@ -510,19 +512,27 @@ export function renderLeaderboardHtml(
     <section class="grid-2">
       <div ${ratingCardAttrs}>
         <h2>Rate an Entity (Community Karma)</h2>
-        <p class="muted">Verified community members can rate in one step without an extra confirmation email; anonymous raters confirm via one-click email verification and Turnstile. Raw rater emails are hashed and never published.</p>
+        ${
+          isAccountRequired
+            ? `<p class="muted" id="rating-auth-banner">Verified account required: sign in to rate once per entity and update your rating anytime. Ratings are keyed to your account subject ID so email changes never create duplicates.</p>`
+            : `<p class="muted">Verified community members can rate in one step without an extra confirmation email; anonymous raters confirm via one-click email verification and Turnstile. Raw rater emails are hashed and never published.</p>`
+        }
         <form ${ratingFormAttrs}>
           <label>
             Organization
             <select name="targetId" required>${entityOptionsHtml}</select>
           </label>
-          <label>
+          ${
+            isAccountRequired
+              ? ""
+              : `<label>
             Work or Community Email (for one-click verification)
             <input type="email" name="email" placeholder="rater@example.org" required />
-          </label>
+          </label>`
+          }
           <div class="criteria-grid">${criteriaInputsHtml}</div>
           ${turnstileFieldHtml}
-          <button type="submit">Send One-Click Verification Link</button>
+          <button type="submit" id="rating-submit-btn">${isAccountRequired ? "Submit Rating" : "Send One-Click Verification Link"}</button>
           <div id="rating-status" class="form-status"></div>
         </form>
       </div>
@@ -575,7 +585,39 @@ export function renderLeaderboardHtml(
   <script>
     const ratingForm = document.getElementById("rating-form");
     const ratingStatus = document.getElementById("rating-status");
+    const ratingSubmitBtn = document.getElementById("rating-submit-btn");
     if (ratingForm) {
+      const authMode = ratingForm.dataset.authMode || "account-required";
+      const targetSelect = ratingForm.querySelector('select[name="targetId"]');
+      const sessionToken = window.__CS_VERIFIED_SESSION__ || null;
+
+      async function loadExistingRating(targetId) {
+        if (!sessionToken || !targetId) return;
+        const res = await fetch("/api/ratings/mine?targetId=" + encodeURIComponent(targetId), {
+          headers: { "X-CS-Verified-Session": sessionToken }
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.ok && data.rating && data.rating.criteria) {
+          for (const [k, v] of Object.entries(data.rating.criteria)) {
+            const input = ratingForm.querySelector('input[name="criterion_' + k + '"]');
+            if (input) input.value = String(v);
+          }
+          if (ratingSubmitBtn) ratingSubmitBtn.textContent = "Update Rating";
+          if (ratingStatus) ratingStatus.textContent = "Loaded your existing rating. Update anytime.";
+        } else {
+          if (ratingSubmitBtn) ratingSubmitBtn.textContent = authMode === "account-required" ? "Submit Rating" : "Send One-Click Verification Link";
+          if (ratingStatus) ratingStatus.textContent = "";
+        }
+      }
+
+      if (targetSelect && sessionToken) {
+        targetSelect.addEventListener("change", () => {
+          void loadExistingRating(targetSelect.value);
+        });
+        void loadExistingRating(targetSelect.value);
+      }
+
       ratingForm.addEventListener("submit", async (event) => {
         event.preventDefault();
         const fd = new FormData(ratingForm);
@@ -586,18 +628,23 @@ export function renderLeaderboardHtml(
           }
         }
         const token = fd.get("cf-turnstile-response") || fd.get("turnstileToken");
+        const headers = { "Content-Type": "application/json" };
+        if (sessionToken) headers["X-CS-Verified-Session"] = sessionToken;
+        const payload = {
+          targetId: fd.get("targetId"),
+          turnstileToken: token,
+          criteria
+        };
+        if (authMode !== "account-required") {
+          payload.email = fd.get("email");
+        }
         const res = await fetch("/api/ratings", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            targetId: fd.get("targetId"),
-            email: fd.get("email"),
-            turnstileToken: token,
-            criteria
-          })
+          headers,
+          body: JSON.stringify(payload)
         });
         const data = await res.json();
-        ratingStatus.textContent = data.ok ? data.message : (data.error || "Rating submission failed.");
+        ratingStatus.textContent = data.ok ? (data.message || "Rating saved.") : (data.error || "Rating submission failed.");
         if (data.ok) {
           window.dispatchEvent(new CustomEvent("leaderbeard:karma-rated", {
             detail: {
