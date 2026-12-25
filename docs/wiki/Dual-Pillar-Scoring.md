@@ -15,7 +15,8 @@ flowchart LR
 | Public Quorum | `5` verified ratings | Top 3 positive tiers publish at `N >= 5` (`top-public`) |
 | Caution Tiers | `< 2.80` (`Rocky Path`, `Greedy Goblin`) | Member-gated by default in `top-public` mode |
 | Raw Proof Purge | `90` days post-publish | Deletes private intake sheets while keeping verified aggregates |
-| Anchor & Quest Hook | `#rate-karma` | Uniform deep-link anchor with `karma-<topic>` (`karma_<topic>` in D1) and verified-member fast-path |
+| Anchor & Quest Hook | `#rate-karma` | Uniform deep-link anchor with `karma-<topic>` (`karma_<topic>` in D1) and verified-account session header |
+| Rating Auth & Uniqueness | `AUTH_MODE=account-required` | Requires verified account session (`X-CS-Verified-Session`) with immutable `sub`; `SHA-256("leaderbeard:rater:sub:<sub>")` enforces one updatable rating per entity per account across email changes and editions, prefilled anytime via `GET /api/ratings/mine` (optional `AUTH_MODE=email-token` fallback) |
 | Claiming Hooks (`claiming`) | Optional (`ClaimingConfig`) | `enabled`, `claimUrl`, `certificationRequired`, and `allowIndividuals` in `src/types.ts` and `schemas/leaderboard.config.schema.json` |
 
 ## Six Leaderboard Quest Keys

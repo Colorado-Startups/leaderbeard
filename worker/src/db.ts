@@ -100,6 +100,14 @@ export interface WorkerEnv {
   readonly VERIFIED_SESSION_SECRET?: string;
   readonly ALLOW_DEMO_TOKEN_PREVIEW?: string;
   readonly DEMO_ALLOW_TEST_TOKENS?: string;
+  readonly AUTH_MODE?: string;
+}
+
+export type AuthMode = "account-required" | "email-token";
+
+/** Resolves the worker rating auth mode, defaulting to verified account-required mode. */
+export function resolveAuthMode(raw: string | undefined): AuthMode {
+  return raw?.trim() === "email-token" ? "email-token" : "account-required";
 }
 
 export type VisibilityStatus = "public" | "collecting" | "gated-caution";
@@ -170,6 +178,7 @@ export interface StatsPayload {
     readonly halfLifeMonths: number;
     readonly rawPurgeDays: number;
   };
+  readonly authMode: AuthMode;
   readonly quadrants: Readonly<Record<QuadrantId, number>>;
   readonly regionLeagues: readonly LeagueRow[];
   readonly cohortLeagues: readonly LeagueRow[];
@@ -808,6 +817,7 @@ export function buildStatsPayload(
     regionLeagues: summarizeLeagues(entities, (e) => e.region),
     cohortLeagues: summarizeLeagues(entities, (e) => e.cohort),
     integritySynergy,
+    authMode: resolveAuthMode(env.AUTH_MODE),
     karmaHook: buildKarmaHookMeta(resolveWorkerTopic(env.TOPIC), true),
   };
 }
