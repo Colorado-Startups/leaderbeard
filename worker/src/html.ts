@@ -213,8 +213,9 @@ export function renderLeaderboardHtml(
   const fastPathAttr = stats.karmaHook.verifiedSessionFastPath
     ? ' data-fast-path="verified-member"'
     : "";
-  const ratingCardAttrs = `id="rate-karma" class="card"${questKeyAttr}${memberQuestIdAttr}${fastPathAttr}`;
-  const ratingFormAttrs = `id="rating-form" method="post" action="/api/ratings" data-auth-mode="${authMode}"${questKeyAttr}${memberQuestIdAttr}${fastPathAttr}`;
+  const authModeAttr = ` data-auth-mode="${authMode}"`;
+  const ratingCardAttrs = `id="rate-karma" class="card"${authModeAttr}${questKeyAttr}${memberQuestIdAttr}${fastPathAttr}`;
+  const ratingFormAttrs = `id="rating-form" method="post" action="/api/ratings"${authModeAttr}${questKeyAttr}${memberQuestIdAttr}${fastPathAttr}`;
   const rowsHtml = entities.map(renderDirectoryRow).join("");
   const entityOptionsHtml = entities
     .map((e) => `<option value="${escapeHtml(e.id)}">${escapeHtml(e.name)}</option>`)
@@ -590,15 +591,18 @@ export function renderLeaderboardHtml(
       const authMode = ratingForm.dataset.authMode || "account-required";
       const targetSelect = ratingForm.querySelector('select[name="targetId"]');
       const sessionToken = window.__CS_VERIFIED_SESSION__ || null;
+      let lookupSeq = 0;
 
       async function loadExistingRating(targetId) {
         if (!sessionToken || !targetId) return;
+        const seq = ++lookupSeq;
         try {
           const res = await fetch("/api/ratings/mine?targetId=" + encodeURIComponent(targetId), {
             headers: { "X-CS-Verified-Session": sessionToken }
           });
-          if (!res.ok) return;
+          if (seq !== lookupSeq || !res.ok) return;
           const data = await res.json();
+          if (seq !== lookupSeq) return;
           if (data.ok && data.rating && data.rating.criteria) {
             for (const [k, v] of Object.entries(data.rating.criteria)) {
               const input = ratingForm.querySelector('input[name="criterion_' + k + '"]');
@@ -629,6 +633,7 @@ export function renderLeaderboardHtml(
 
       ratingForm.addEventListener("submit", async (event) => {
         event.preventDefault();
+        lookupSeq += 1;
         const fd = new FormData(ratingForm);
         const criteria = {};
         for (const [k, v] of fd.entries()) {

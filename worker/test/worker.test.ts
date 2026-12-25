@@ -1377,9 +1377,11 @@ test("account-required default rejects anonymous POST and token confirm, enforce
     VERIFIED_SESSION_SECRET: sessionSecret,
   };
 
-  // Default HTML omits email input and shows account-required banner and submit button.
+  // Default HTML exposes data-auth-mode="account-required" on #rate-karma and #rating-form, omits email input, and shows account-required banner and submit button.
   const html = await handler.fetch(new Request("https://leaderbeard.example/"), reqEnv).then((r) => r.text());
-  assert.ok(html.includes('data-auth-mode="account-required"'));
+  assert.ok(html.includes('id="rate-karma" class="card" data-auth-mode="account-required"'));
+  assert.ok(html.includes('id="rating-form" method="post" action="/api/ratings" data-auth-mode="account-required"'));
+  assert.ok(html.includes("let lookupSeq = 0;"));
   assert.ok(html.includes('id="rating-auth-banner"'));
   assert.ok(html.includes('id="rating-submit-btn"'));
   assert.equal(html.includes('name="email"'), false);
