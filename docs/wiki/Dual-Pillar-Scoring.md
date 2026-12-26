@@ -19,12 +19,13 @@ flowchart LR
 | Rating Auth & Uniqueness | `AUTH_MODE=account-required` | Requires verified account session (`X-CS-Verified-Session`) with immutable `sub`; `SHA-256("leaderbeard:rater:sub:<sub>")` enforces one updatable rating per entity per account across email changes and editions, prefilled anytime via `GET /api/ratings/mine` (optional `AUTH_MODE=email-token` fallback) |
 | Claiming Hooks (`claiming`) | Optional (`ClaimingConfig`) | `enabled`, `claimUrl`, `certificationRequired`, and `allowIndividuals` in `src/types.ts` and `schemas/leaderboard.config.schema.json` |
 
-## Six Leaderboard Quest Keys
+## Seven Leaderboard Quest Keys
 
 | Topic | `questKey` | `memberQuestId` |
 | --- | --- | --- |
 | `startups` | `karma-startups` | `karma_startups` |
-| `investors` | `karma-investors` | `karma_investors` |
+| `investors` (Investment Firms) | `karma-investors` | `karma_investors` |
+| `angel-investors` | `karma-angel-investors` | `karma_angel_investors` |
 | `sponsors` | `karma-sponsors` | `karma_sponsors` |
 | `mentors` | `karma-mentors` | `karma_mentors` |
 | `contributors` | `karma-contributors` | `karma_contributors` |

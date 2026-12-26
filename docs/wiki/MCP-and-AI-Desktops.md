@@ -18,12 +18,12 @@ Endpoint: `https://coloradostartups.org/mcp/leaderbeard` (OIDC Registry `io.gith
 
 | Tool | Purpose |
 | --- | --- |
-| `search_directory` | Filter Colorado Startup, Investor, Community Sponsor, Mentor, Economic Development & SBDC, and Contributor directories by query, category, and region |
-| `entity_profile` | Fetch first-party profile, Proof readiness, and Bayesian Community Karma standing across all 6 leaderboards (including `economic-development`) |
-| `proof_leaderboard_status` | Query March-to-April verified Proof (`$` / `#`) status (including `economic-development`), live Contributor volume status, and 90-day purge rules |
-| `karma_leaderboard` | Query Bayesian + 24-month decayed Community Karma tiers across startups, investors, sponsors, mentors, economic development & SBDC, and contributors |
+| `search_directory` | Filter Colorado Startup, Investment Firm, Community Sponsor, Mentor, Economic Development & SBDC, and Contributor directories by query, category, and region (`angel-investors` engine-ready; `/mcp/leaderbeard` exposure planned across 7 leaderboards) |
+| `entity_profile` | Fetch first-party profile, Proof readiness, and Bayesian Community Karma standing across all 6 live leaderboards (including `economic-development`; `angel-investors` engine-ready) |
+| `proof_leaderboard_status` | Query March-to-April verified Proof (`$` / `#`) status (including `economic-development`), live Contributor volume status, and 90-day purge rules (`angel-investors` engine-ready) |
+| `karma_leaderboard` | Query Bayesian + 24-month decayed Community Karma tiers across startups, investment firms (`investors`), sponsors, mentors, economic development & SBDC, and contributors (`angel-investors` engine-ready) |
 | `contributor_leaderboard` | Rank public Colorado Startups GitHub contributors by `\|additions\| + \|deletions\|` and attach live World Impact Karma |
-| `leaderboard_stats` | Summarize entity counts across all 6 leaderboards (including `economic_development`) and regions |
+| `leaderboard_stats` | Summarize entity counts across all 6 live leaderboards (including `economic_development`) and regions (`angel-investors` planned as leaderboard 7) |
 
 ## Standalone Community Template Tools (`mcp/`)
 

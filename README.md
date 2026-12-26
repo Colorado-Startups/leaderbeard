@@ -29,7 +29,8 @@ flowchart LR
 | Customer Instance | Past-Year Proof (`$` / `#`) Metric | Community Karma Pillar |
 | --- | --- | --- |
 | [Startup Leaderboard](https://github.com/Colorado-Startups/startup-leaderboard) (`Ascendus`) | `Revenue + Fundraised Amount + Costs` (`$`, past year) | World impact, goodwill & benefit (`7` weighted criteria) |
-| [Investor Leaderboard](https://github.com/Colorado-Startups/investor-leaderboard) (`Venturus`) | `Amount Invested` (`$`, past year) | World impact, goodwill & benefit (`7` weighted criteria) |
+| [Investment Firms Leaderboard](https://github.com/Colorado-Startups/investor-leaderboard) (`Venturus`) | `Amount Invested` (`$`, past year) | World impact, goodwill & benefit (`7` weighted criteria) |
+| Angel Investors Leaderboard (`Leaderbeard`) | `Past-Year Verified Personal Capital Invested ($)` | World impact, goodwill & benefit (`7` weighted criteria) |
 | [Sponsor Leaderboard](https://github.com/Colorado-Startups/sponsor-leaderboard) (`Sponsorus`) | `Amount Sponsored` (`$`, past year) | World impact, goodwill & benefit (`7` weighted criteria) |
 | [Mentor Leaderboard](https://github.com/Colorado-Startups/mentor-leaderboard) (`Mentorus`) | `Amount of Time Mentored` (`#` hours, past year) | World impact, goodwill & benefit (`7` weighted criteria) |
 | [Contributor Leaderboard](https://coloradostartups.org/contributors/) (`Leaderbeard`) | `\|additions\| + \|deletions\|` across public Colorado Startups repos (`#` lines, past year) | World impact, goodwill & benefit (`7` weighted criteria) |
@@ -42,7 +43,8 @@ Every leaderboard hub and rating form exposes a unique `#rate-karma` deep-link a
 | Board | `questKey` | `memberQuestId` (D1) | Canonical Rate Anchor |
 | --- | --- | --- | --- |
 | Startups (`Ascendus`) | `karma-startups` | `karma_startups` | `https://coloradostartups.org/leaderboard/rate/#rate-karma` |
-| Investors (`Venturus`) | `karma-investors` | `karma_investors` | `https://coloradostartups.org/investors/rate/#rate-karma` |
+| Investment Firms (`Venturus`) | `karma-investors` | `karma_investors` | `https://coloradostartups.org/investors/rate/#rate-karma` |
+| Angel Investors (`Leaderbeard`) | `karma-angel-investors` | `karma_angel_investors` | `https://coloradostartups.org/angel-investors/rate/#rate-karma` |
 | Sponsors (`Sponsorus`) | `karma-sponsors` | `karma_sponsors` | `https://coloradostartups.org/sponsor-leaderboard/rate/#rate-karma` |
 | Mentors (`Mentorus`) | `karma-mentors` | `karma_mentors` | `https://coloradostartups.org/mentors/rate/#rate-karma` |
 | Contributors (`Leaderbeard`) | `karma-contributors` | `karma_contributors` | `https://coloradostartups.org/contributors/rate/#rate-karma` |

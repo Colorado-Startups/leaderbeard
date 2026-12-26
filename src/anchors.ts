@@ -9,6 +9,7 @@ export const RATE_KARMA_ANCHOR = "#rate-karma" as const;
 export const KARMA_QUEST_KEY_BY_TOPIC: Readonly<Partial<Record<TopicKind, KarmaQuestKey>>> = {
   startups: "karma-startups",
   investors: "karma-investors",
+  "angel-investors": "karma-angel-investors",
   sponsors: "karma-sponsors",
   mentors: "karma-mentors",
   contributors: "karma-contributors",
@@ -18,6 +19,7 @@ export const KARMA_QUEST_KEY_BY_TOPIC: Readonly<Partial<Record<TopicKind, KarmaQ
 export const MEMBER_QUEST_ID_BY_KEY: Readonly<Record<KarmaQuestKey, MemberQuestId>> = {
   "karma-startups": "karma_startups",
   "karma-investors": "karma_investors",
+  "karma-angel-investors": "karma_angel_investors",
   "karma-sponsors": "karma_sponsors",
   "karma-mentors": "karma_mentors",
   "karma-contributors": "karma_contributors",

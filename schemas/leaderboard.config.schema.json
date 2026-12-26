@@ -28,7 +28,7 @@
       "maxLength": 120
     },
     "topic": {
-      "enum": ["startups", "investors", "sponsors", "mentors", "contributors", "economic-development", "nonprofits", "open-source", "custom"]
+      "enum": ["startups", "investors", "angel-investors", "sponsors", "mentors", "contributors", "economic-development", "nonprofits", "open-source", "custom"]
     },
     "siteUrl": {
       "type": "string",
@@ -100,6 +100,7 @@
           "enum": [
             "karma-startups",
             "karma-investors",
+            "karma-angel-investors",
             "karma-mentors",
             "karma-sponsors",
             "karma-contributors",

@@ -103,9 +103,26 @@ export function validateConfig(config: LeaderboardConfig): void {
   }
 }
 
-export function validateDirectoryEntities(entities: readonly DirectoryEntity[]): void {
+export interface DirectoryValidationOptions {
+  readonly allowSharedHost?: boolean;
+  readonly config?: Pick<LeaderboardConfig, "topic" | "claiming">;
+}
+
+export function shouldAllowSharedHost(
+  config: Pick<LeaderboardConfig, "topic" | "claiming">,
+): boolean {
+  return config.topic === "angel-investors" || config.claiming?.allowIndividuals === true;
+}
+
+export function validateDirectoryEntities(
+  entities: readonly DirectoryEntity[],
+  options?: DirectoryValidationOptions,
+): void {
+  const allowSharedHost =
+    options?.allowSharedHost ??
+    (options?.config ? shouldAllowSharedHost(options.config) : false);
   const seenIds = new Set<string>();
-  const seenHosts = new Set<string>();
+  const seenKeys = new Set<string>();
 
   for (const entity of entities) {
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(entity.id)) {
@@ -118,10 +135,16 @@ export function validateDirectoryEntities(entities: readonly DirectoryEntity[]):
 
     const url = validateHttpsUrl(entity.website, `${entity.id}.website`);
     const normalizedHost = normalizeHost(url.hostname).replace(/^www\./, "");
-    if (seenHosts.has(normalizedHost)) {
-      throw new Error(`duplicate website host across directory: ${normalizedHost}`);
+    const normalizedPath = url.pathname.toLowerCase().replace(/\/+$/, "") || "/";
+    const dedupeKey = allowSharedHost ? `${normalizedHost}${normalizedPath}` : normalizedHost;
+    if (seenKeys.has(dedupeKey)) {
+      throw new Error(
+        allowSharedHost
+          ? `duplicate website URL across directory: ${dedupeKey}`
+          : `duplicate website host across directory: ${normalizedHost}`,
+      );
     }
-    seenHosts.add(normalizedHost);
+    seenKeys.add(dedupeKey);
 
     if (!entity.description.trim().endsWith(".")) {
       throw new Error(`${entity.id}.description must end with a period`);
@@ -253,6 +276,90 @@ export function runValidatorSelfTest(): void {
     /duplicate website host/,
   );
 
+  // Shared host + different pathname passes when allowSharedHost is enabled.
+  const angelA: DirectoryEntity = {
+    ...validEntity,
+    id: "angel-alice",
+    name: "Alice Example",
+    website: "https://angels.example/profiles/alice",
+    sources: ["https://angels.example/profiles/alice"],
+  };
+  const angelB: DirectoryEntity = {
+    ...validEntity,
+    id: "angel-bob",
+    name: "Bob Example",
+    website: "https://www.angels.example/profiles/bob",
+    sources: ["https://angels.example/profiles/bob"],
+  };
+  validateDirectoryEntities([angelA, angelB], { allowSharedHost: true });
+  assert.throws(
+    () => validateDirectoryEntities([angelA, angelB]),
+    /duplicate website host/,
+  );
+  assert.throws(
+    () =>
+      validateDirectoryEntities(
+        [
+          angelA,
+          {
+            ...angelB,
+            id: "angel-alice-dup",
+            website: "https://www.angels.example/profiles/alice/",
+          },
+        ],
+        { allowSharedHost: true },
+      ),
+    /duplicate website URL/,
+  );
+  assert.throws(
+    () =>
+      validateDirectoryEntities(
+        [
+          {
+            ...angelA,
+            id: "angel-banned",
+            website: "https://www.linkedin.com/in/alice-example",
+            sources: ["https://www.linkedin.com/in/alice-example"],
+          },
+        ],
+        { allowSharedHost: true },
+      ),
+    /banned third-party aggregator/,
+  );
+
+  const angelConfig: LeaderboardConfig = {
+    ...validConfig,
+    slug: "angel-investors",
+    communityName: "Colorado Angel Investors Leaderboard",
+    topic: "angel-investors",
+    keeperName: "Leaderbeard",
+    coreRegisterOnly: true,
+    claiming: {
+      enabled: true,
+      claimUrl: "https://coloradostartups.org/account/#claims",
+      certificationRequired: true,
+      allowIndividuals: true,
+    },
+    karma: {
+      ...validConfig.karma,
+      rateAnchor: "#rate-karma",
+      questKey: "karma-angel-investors",
+      rateUrl: "https://coloradostartups.org/angel-investors/rate/#rate-karma",
+      verifiedSessionFastPath: true,
+    },
+  };
+  validateConfig(angelConfig);
+  assert.equal(shouldAllowSharedHost(angelConfig), true);
+  assert.equal(shouldAllowSharedHost(validConfig), false);
+  assert.equal(
+    shouldAllowSharedHost({
+      topic: "custom",
+      claiming: { enabled: true, allowIndividuals: true },
+    }),
+    true,
+  );
+  validateDirectoryEntities([angelA, angelB], { config: angelConfig });
+
   validateConfig({
     ...mentorConfig,
     karma: {
@@ -310,7 +417,7 @@ export function runValidatorSelfTest(): void {
     /must use HTTPS/,
   );
 
-  console.log("validator.ts --self-test passed (11 assertions).");
+  console.log("validator.ts --self-test passed (17 assertions).");
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

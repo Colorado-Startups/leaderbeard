@@ -277,6 +277,7 @@ test("uniform #rate-karma anchor and quest completion hook contract", () => {
   const expected: Array<[string, string, string]> = [
     ["startups", "karma-startups", "karma_startups"],
     ["investors", "karma-investors", "karma_investors"],
+    ["angel-investors", "karma-angel-investors", "karma_angel_investors"],
     ["sponsors", "karma-sponsors", "karma_sponsors"],
     ["mentors", "karma-mentors", "karma_mentors"],
     ["contributors", "karma-contributors", "karma_contributors"],

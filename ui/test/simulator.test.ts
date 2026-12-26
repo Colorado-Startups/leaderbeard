@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Tests for Leaderbeard Forge of Standings: 20% Q0 start, 9 blueprints, Balatro synergy deck,
+// Tests for Leaderbeard Forge of Standings: 20% Q0 start, 10 blueprints, Balatro synergy deck,
 // Live 2D Quadrant simulator, 3 real Audit Bosses, Anvil Seal modal, light-only palette, and asset sync.
 
 import assert from "node:assert/strict";
@@ -37,7 +37,7 @@ import { renderForgeDocument, renderForgeMarkup } from "../src/forge-ui.ts";
 const TEST_DIR = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(TEST_DIR, "../..");
 
-test("Q0 starts at 20% endowed progress with 3.0x Grand Herald Integrity and all 9 blueprints valid", () => {
+test("Q0 starts at 20% endowed progress with 3.0x Grand Herald Integrity and all 10 blueprints valid", () => {
   const initial = createInitialForgeState("startups");
   assert.equal(initial.activeQuest, "q0");
   assert.equal(computeProgressPercent(initial), 20);
@@ -46,7 +46,7 @@ test("Q0 starts at 20% endowed progress with 3.0x Grand Herald Integrity and all
   assert.equal(synergy.activeCount, 6);
   assert.equal(synergy.label, "Grand Herald Integrity");
 
-  assert.equal(TOPIC_BLUEPRINTS.length, 9);
+  assert.equal(TOPIC_BLUEPRINTS.length, 10);
   for (const bp of TOPIC_BLUEPRINTS) {
     const state = selectTopicBlueprint(initial, bp.id);
     assert.equal(state.selectedTopic, bp.id);
@@ -72,6 +72,14 @@ test("Q0 starts at 20% endowed progress with 3.0x Grand Herald Integrity and all
   const econDev = selectTopicBlueprint(initial, "economic-development");
   assert.equal(econDev.proofUnit, "usd");
   assert.equal(econDev.coreRegisterOnly, true);
+
+  const angelInvestors = selectTopicBlueprint(initial, "angel-investors");
+  assert.equal(angelInvestors.proofUnit, "usd");
+  assert.equal(angelInvestors.coreRegisterOnly, true);
+  assert.equal(angelInvestors.keeperName, "Leaderbeard");
+
+  const firms = TOPIC_BLUEPRINTS.find((bp) => bp.id === "investors");
+  assert.equal(firms?.title, "Investment Firms Leaderboard");
 });
 
 test("Balatro Synergy Deck, weight rebalance, and Live 2D Quadrant Simulator respond to controls", () => {
