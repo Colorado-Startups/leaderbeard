@@ -87,7 +87,7 @@ topic_blueprints:
       - { id: momentum, label: "Momentum & Velocity", weight: 0.10 }
 
   - id: investors
-    title: Investors Leaderboard
+    title: Investment Firms Leaderboard
     keeper: Venturus
     quest_key: karma-investors
     member_quest_id: karma_investors
@@ -100,6 +100,29 @@ topic_blueprints:
       - { id: post_invest_support, label: "Post-Investment Support", weight: 0.15 }
       - { id: colorado_commitment, label: "World Impact, Goodwill & Ecosystem Benefit", weight: 0.15 }
       - { id: domain_insight, label: "Domain & Strategic Insight", weight: 0.15 }
+      - { id: follow_on_network, label: "Follow-On & Co-Investor Network", weight: 0.10 }
+      - { id: communication_trust, label: "Communication & Trust", weight: 0.10 }
+
+  - id: angel-investors
+    title: Angel Investors Leaderboard
+    keeper: Leaderbeard
+    quest_key: karma-angel-investors
+    member_quest_id: karma_angel_investors
+    rate_url: "https://coloradostartups.org/angel-investors/rate/#rate-karma"
+    core_register_ui: true
+    claiming:
+      enabled: true
+      claim_url: "https://coloradostartups.org/account/#claims"
+      certification_required: true
+      allow_individuals: true
+    proof_metric_name: "Past-Year Verified Personal Capital Invested ($)"
+    proof_unit: usd
+    criteria:
+      - { id: founder_friendliness, label: "Founder Friendliness & Terms", weight: 0.20 }
+      - { id: decision_speed, label: "Decision Speed & Clarity", weight: 0.15 }
+      - { id: hands_on_help, label: "Hands-On Help After Wiring", weight: 0.15 }
+      - { id: world_impact, label: "World Impact, Goodwill & Ecosystem Benefit", weight: 0.15 }
+      - { id: domain_operator_insight, label: "Domain & Operator Insight", weight: 0.15 }
       - { id: follow_on_network, label: "Follow-On & Co-Investor Network", weight: 0.10 }
       - { id: communication_trust, label: "Communication & Trust", weight: 0.10 }
 

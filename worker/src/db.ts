@@ -206,6 +206,7 @@ export const AI_DISCLOSURE =
 const VALID_TOPICS: ReadonlySet<TopicKind> = new Set([
   "startups",
   "investors",
+  "angel-investors",
   "sponsors",
   "mentors",
   "contributors",

@@ -1363,6 +1363,7 @@ test("#rate-karma anchor, stats karmaHook, quest key output, and verified-sessio
   assert.ok(hashes.includes(expectedHash));
   assert.equal(hashes.includes(spoofedHash), false);
   assert.equal(resolveWorkerTopic("economic-development"), "economic-development");
+  assert.equal(resolveWorkerTopic("angel-investors"), "angel-investors");
 });
 
 test("account-required default rejects anonymous POST and token confirm, enforces immutable sub across email changes and editions, and serves GET /api/ratings/mine", async () => {

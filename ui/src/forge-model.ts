@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Pure state model, 9 Topic Blueprints, Balatro Synergy Deck, 2D Quadrant simulator,
+// Pure state model, 10 Topic Blueprints, Balatro Synergy Deck, 2D Quadrant simulator,
 // 3 Audit Boss Battles, and Anvil Seal verification for Leaderbeard Forge of Standings.
 
 import {
@@ -247,8 +247,8 @@ export const TOPIC_BLUEPRINTS: readonly TopicBlueprint[] = [
   },
   {
     id: "investors",
-    label: "Investors",
-    title: "Investors Leaderboard",
+    label: "Investment Firms",
+    title: "Investment Firms Leaderboard",
     subtitle: "Past-year Colorado-HQ capital invested Proof ($) and founder-experience Karma.",
     keeperName: "Venturus",
     coreRegisterOnly: false,
@@ -266,6 +266,28 @@ export const TOPIC_BLUEPRINTS: readonly TopicBlueprint[] = [
       { id: "communication_trust", label: "Communication & Trust", weight: 0.1 },
     ],
     samples: makeSamples("investor", "Seed Capital", "Climate Venture"),
+  },
+  {
+    id: "angel-investors",
+    label: "Angel Investors",
+    title: "Angel Investors Leaderboard",
+    subtitle: "Past-year verified personal capital invested Proof ($) and founder-experience Karma.",
+    keeperName: "Leaderbeard",
+    coreRegisterOnly: true,
+    defaultSlug: "colorado-angel-investors-leaderboard",
+    defaultCommunityName: "Colorado Angel Investors Leaderboard",
+    proofMetricName: "Past-Year Verified Personal Capital Invested ($)",
+    proofUnit: "usd",
+    criteria: [
+      { id: "founder_friendliness", label: "Founder Friendliness & Terms", weight: 0.2 },
+      { id: "decision_speed", label: "Decision Speed & Clarity", weight: 0.15 },
+      { id: "hands_on_help", label: "Hands-On Help After Wiring", weight: 0.15 },
+      { id: "world_impact", label: "World Impact, Goodwill & Ecosystem Benefit", weight: 0.15 },
+      { id: "domain_operator_insight", label: "Domain & Operator Insight", weight: 0.15 },
+      { id: "follow_on_network", label: "Follow-On & Co-Investor Network", weight: 0.1 },
+      { id: "communication_trust", label: "Communication & Trust", weight: 0.1 },
+    ],
+    samples: makeSamples("angel", "Pre-Seed Angel", "Operator Angel"),
   },
   {
     id: "sponsors",

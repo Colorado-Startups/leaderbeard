@@ -4,6 +4,7 @@
 export type TopicKind =
   | "startups"
   | "investors"
+  | "angel-investors"
   | "sponsors"
   | "mentors"
   | "contributors"
@@ -15,6 +16,7 @@ export type TopicKind =
 export type KarmaQuestKey =
   | "karma-startups"
   | "karma-investors"
+  | "karma-angel-investors"
   | "karma-mentors"
   | "karma-sponsors"
   | "karma-contributors"
@@ -23,6 +25,7 @@ export type KarmaQuestKey =
 export type MemberQuestId =
   | "karma_startups"
   | "karma_investors"
+  | "karma_angel_investors"
   | "karma_mentors"
   | "karma_sponsors"
   | "karma_contributors"

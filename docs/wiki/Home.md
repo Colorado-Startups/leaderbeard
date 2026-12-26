@@ -5,11 +5,12 @@ Leaderbeard is an AI-powered Hero Agent and open-source leaderboard engine run b
 ```mermaid
 flowchart LR
   OSS["Colorado-Startups/leaderbeard (Apache-2.0)"] --> C1["startup-leaderboard (Ascendus)"]
-  OSS --> C2["investor-leaderboard (Venturus)"]
+  OSS --> C2["investor-leaderboard: Investment Firms (Venturus)"]
   OSS --> C3["sponsor-leaderboard (Sponsorus)"]
   OSS --> C4["mentor-leaderboard (Mentorus)"]
   OSS --> C5["economic-development-leaderboard (Leaderbeard)"]
   OSS --> C6["Contributor Leaderboard (/contributors/)"]
+  OSS --> C7["Angel Investors Leaderboard (Leaderbeard, planned)"]
   OSS --> AI["16 Verified AI Desktops (/mcp/leaderbeard)"]
   OSS --> LIN["Free Linux Desktop App (.deb / AppImage)"]
 ```
