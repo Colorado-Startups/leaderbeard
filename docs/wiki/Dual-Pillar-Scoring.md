@@ -18,6 +18,7 @@ flowchart LR
 | Anchor & Quest Hook | `#rate-karma` | Uniform deep-link anchor with `karma-<topic>` (`karma_<topic>` in D1) and verified-account session header |
 | Rating Auth & Uniqueness | `AUTH_MODE=account-required` | Requires verified account session (`X-CS-Verified-Session`) with immutable `sub`; `SHA-256("leaderbeard:rater:sub:<sub>")` enforces one updatable rating per entity per account across email changes and editions, prefilled anytime via `GET /api/ratings/mine` (optional `AUTH_MODE=email-token` fallback) |
 | Claiming Hooks (`claiming`) | Optional (`ClaimingConfig`) | `enabled`, `claimUrl`, `certificationRequired`, and `allowIndividuals` in `src/types.ts` and `schemas/leaderboard.config.schema.json` |
+| Karma Tier Portraits | `Brand v5.12.0` (`#59`) | 5 sunlit Colympus mascots embedded as `96x96` WebP in `src/karma-tier-portraits.ts`; rendered in Character-register ladder/badges while Core-register stays text-only and caution tiers remain member-gated |
 
 ## Seven Leaderboard Quest Keys
 

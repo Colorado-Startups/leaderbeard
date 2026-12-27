@@ -10,7 +10,7 @@ flowchart LR
   OSS --> C4["mentor-leaderboard (Mentorus)"]
   OSS --> C5["economic-development-leaderboard (Leaderbeard)"]
   OSS --> C6["Contributor Leaderboard (/contributors/)"]
-  OSS --> C7["Angel Investors Leaderboard (Leaderbeard, planned)"]
+  OSS --> C7["Angel Investors Leaderboard (Leaderbeard)"]
   OSS --> AI["16 Verified AI Desktops (/mcp/leaderbeard)"]
   OSS --> LIN["Free Linux Desktop App (.deb / AppImage)"]
 ```
