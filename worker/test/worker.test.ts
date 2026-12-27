@@ -283,8 +283,12 @@ test("seeded directory is alphabetically sorted, validator-compliant, and hides 
   assert.ok(html.includes("2D Proof ($) x Community Karma Quadrant"));
   assert.ok(html.includes("Member-gated"));
   assert.ok(html.includes("AI-powered Hero Agent"));
-  assert.equal(html.includes("Gremlin"), false);
-  assert.equal(html.includes("Goblin"), false);
+  assert.ok(html.includes("data-karma-tier-ladder"));
+  assert.equal((html.match(/class="tier-portrait"/g) ?? []).length, 5);
+  const directoryTableMatch = html.match(/<h2>Directory A-Z, Proof[\s\S]*?<tbody>([\s\S]*?)<\/tbody>/);
+  assert.ok(directoryTableMatch, "expected Directory A-Z table body");
+  assert.equal(directoryTableMatch[1].includes("Gremlin"), false);
+  assert.equal(directoryTableMatch[1].includes("Goblin"), false);
 });
 
 test("read path enforces top-public caution gating even if aggregate row was stored as public", async () => {

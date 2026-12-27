@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Light-only #001970 navy-floor HTML renderer for Directory A-Z, Proof ($), Karma, Leagues, Quorum Shields, and 2D Quadrant.
 
+import { portraitForTierId } from "../../src/karma-tier-portraits.ts";
+import { RATING_TIERS } from "../../src/tiers.ts";
 import type { KarmaConfig, QuadrantId } from "../../src/types.ts";
 import { AI_DISCLOSURE, type AuthMode, type LeagueRow, type PublicEntityRecord, type StatsPayload } from "./db.ts";
 
@@ -152,8 +154,9 @@ function renderDirectoryRow(entity: PublicEntityRecord): string {
   let karmaCell = `<span class="pill pill-muted">Collecting</span>`;
   if (entity.visibilityStatus === "public" && entity.karma) {
     const toneClass = entity.karma.tier.tone === "positive" ? "pill-positive" : "pill-neutral";
+    const portrait = portraitForTierId(entity.karma.tier.id);
     karmaCell = `<div class="karma-score">${entity.karma.bayesianScore.toFixed(2)}</div>
-      <span class="pill ${toneClass}">${escapeHtml(entity.karma.tier.label)}</span>`;
+      <span class="pill ${toneClass}"><img class="tier-portrait-inline" src="${portrait.dataUri}" alt="" aria-hidden="true" width="20" height="20" />${escapeHtml(entity.karma.tier.label)}</span>`;
   } else if (entity.visibilityStatus === "gated-caution") {
     karmaCell = `<span class="pill pill-gated">Member-gated</span>
       <div class="muted">Caution tier shielded in top-public mode</div>`;
@@ -398,6 +401,51 @@ export function renderLeaderboardHtml(
     .pill-neutral { background: #e0f2fe; color: #075985; }
     .pill-muted { background: #f1f5f9; color: #475569; }
     .pill-gated { background: #fef3c7; color: #92400e; }
+    .tier-ladder-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 720px) {
+      .tier-ladder-grid {
+        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      }
+    }
+    .tier-ladder-item {
+      display: grid;
+      justify-items: center;
+      gap: 4px;
+      padding: 12px 10px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      text-align: center;
+    }
+    .tier-ladder-item--titan { background: #faf3dd; border-color: #9e8107; }
+    .tier-ladder-item--dwarf { background: #ebf5fe; border-color: #0689d7; }
+    .tier-ladder-item--gnome { background: #e8f9e7; border-color: #269836; }
+    .tier-ladder-item--gremlin { background: #fef0e9; border-color: #d26600; }
+    .tier-ladder-item--goblin { background: #feefef; border-color: #de565d; }
+    .tier-portrait {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid #001970;
+      background: #ffffff;
+    }
+    .tier-portrait-inline {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      object-fit: cover;
+      vertical-align: middle;
+      margin-right: 5px;
+      border: 1.5px solid #001970;
+      background: #ffffff;
+    }
+    .tier-ladder-label { font-size: 0.88rem; font-weight: 800; color: var(--navy-floor); }
+    .tier-ladder-range { font-size: 0.78rem; color: var(--ink-muted); }
     .shield-met { background: #dbeafe; color: #1e3a8a; border: 1px solid #93c5fd; }
     .shield-open { background: #f8fafc; color: #334155; border: 1px solid #cbd5e1; }
     .badge-champion { background: #dcfce7; color: #166534; }
@@ -487,6 +535,17 @@ export function renderLeaderboardHtml(
     <section class="grid-2">
       ${renderLeagueTable("Region Leagues", stats.regionLeagues, unitBadge)}
       ${renderLeagueTable("Cohort Leagues", stats.cohortLeagues, unitBadge)}
+    </section>
+
+    <section class="card" data-karma-tier-ladder>
+      <h2>5-Tier Karma Ladder</h2>
+      <p class="muted">Caution tiers (Gremlin and Goblin) remain gated to verified community members in top-public mode.</p>
+      <div class="tier-ladder-grid">
+        ${RATING_TIERS.map((tier) => {
+          const portrait = portraitForTierId(tier.id);
+          return `<div class="tier-ladder-item tier-ladder-item--${portrait.id}" data-karma-tier-card="${portrait.id}"><img class="tier-portrait" src="${portrait.dataUri}" alt="${escapeHtml(portrait.alt)}" width="52" height="52" /><span class="tier-ladder-label">${escapeHtml(tier.label)}</span><span class="tier-ladder-range">${tier.min.toFixed(2)} to ${tier.max.toFixed(2)}</span></div>`;
+        }).join("")}
+      </div>
     </section>
 
     <section class="card">

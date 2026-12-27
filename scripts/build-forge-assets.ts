@@ -20,6 +20,7 @@ const BROWSER_MODULES: readonly string[] = [
   `${KIT_BASE}/registry/index.mjs`,
   KIT_WORKER_PROTOCOL_ID,
   "src/types.ts",
+  "src/karma-tier-portraits.ts",
   "src/tiers.ts",
   "src/scoring.ts",
   "src/proof.ts",
