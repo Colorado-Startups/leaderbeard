@@ -283,8 +283,8 @@ test("seeded directory is alphabetically sorted, validator-compliant, and hides 
   assert.ok(html.includes("2D Proof ($) x Community Karma Quadrant"));
   assert.ok(html.includes("Member-gated"));
   assert.ok(html.includes("AI-powered Hero Agent"));
-  assert.equal(html.includes("Rocky Path"), false);
-  assert.equal(html.includes("Greedy Goblin"), false);
+  assert.equal(html.includes("Gremlin"), false);
+  assert.equal(html.includes("Goblin"), false);
 });
 
 test("read path enforces top-public caution gating even if aggregate row was stored as public", async () => {
@@ -292,7 +292,7 @@ test("read path enforces top-public caution gating even if aggregate row was sto
   sqlite
     .prepare(
       `UPDATE entity_aggregates
-       SET visibility_status = 'public', bayesian_score = 2.4, weighted_score = 1.8, tier_id = 'rocky-path', tier_label = 'Rocky Path', tier_tone = 'caution'
+       SET visibility_status = 'public', bayesian_score = 2.4, weighted_score = 1.8, tier_id = 'rocky-path', tier_label = 'Gremlin', tier_tone = 'caution'
        WHERE target_id = 'front-range-grid'`,
     )
     .run();
@@ -783,8 +783,8 @@ test("/forge serves light-only Forge Setup UI and /mcp serves dual-spec live D1 
   assert.ok(forgeHtml.includes("light only"));
   assert.ok(forgeHtml.includes("Q0: Forge Lit"));
   assert.ok(forgeHtml.includes("Anvil Seal"));
-  assert.equal(forgeHtml.includes("Rocky Path"), false);
-  assert.equal(forgeHtml.includes("Greedy Goblin"), false);
+  assert.equal(forgeHtml.includes("Gremlin"), false);
+  assert.equal(forgeHtml.includes("Goblin"), false);
   assert.equal(forgeHtml.includes("4200000"), false);
 
   const forgeJsRes = await handler.fetch(new Request("https://leaderbeard.example/forge/app.js"), env);
@@ -870,7 +870,7 @@ test("/forge serves light-only Forge Setup UI and /mcp serves dual-spec live D1 
   assert.equal(karmaCallRes.status, 200);
   const karmaText = await karmaCallRes.text();
   assert.equal(karmaText.includes("front-range-grid"), false);
-  assert.equal(karmaText.includes("Rocky Path"), false);
+  assert.equal(karmaText.includes("Gremlin"), false);
   assert.equal(karmaText.includes("demo-hash-"), false);
 
   const proofCallRes = await handler.fetch(

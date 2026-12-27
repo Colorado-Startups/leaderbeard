@@ -13,7 +13,7 @@ flowchart LR
 | Shrinkage Weight (`m`) | `10` | Prevents small rating counts from skewing standings |
 | Recency Half-Life | `24` months | Exponential decay keeps community karma current |
 | Public Quorum | `5` verified ratings | Top 3 positive tiers publish at `N >= 5` (`top-public`) |
-| Caution Tiers | `< 2.80` (`Rocky Path`, `Greedy Goblin`) | Member-gated by default in `top-public` mode |
+| Caution Tiers | `< 2.80` (`Gremlin`, `Goblin`) | Member-gated by default in `top-public` mode |
 | Raw Proof Purge | `90` days post-publish | Deletes private intake sheets while keeping verified aggregates |
 | Anchor & Quest Hook | `#rate-karma` | Uniform deep-link anchor with `karma-<topic>` (`karma_<topic>` in D1) and verified-account session header |
 | Rating Auth & Uniqueness | `AUTH_MODE=account-required` | Requires verified account session (`X-CS-Verified-Session`) with immutable `sub`; `SHA-256("leaderbeard:rater:sub:<sub>")` enforces one updatable rating per entity per account across email changes and editions, prefilled anytime via `GET /api/ratings/mine` (optional `AUTH_MODE=email-token` fallback) |

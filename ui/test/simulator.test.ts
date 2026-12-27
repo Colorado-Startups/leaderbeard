@@ -123,8 +123,8 @@ test("HUD toggles (Express Mode, Hide Game HUD, Pause Motion) and Advanced drawe
   assert.ok(html.includes("can make mistakes"));
   assert.ok(html.includes("Bayesian formula:"));
   // Top-public caution tier labels never leak in public simulation table
-  assert.equal(html.includes("Rocky Path"), false);
-  assert.equal(html.includes("Greedy Goblin"), false);
+  assert.equal(html.includes("Gremlin"), false);
+  assert.equal(html.includes("Goblin"), false);
 
   const q1Html = renderForgeMarkup(setActiveQuest(createInitialForgeState("startups"), "q1"));
   assert.ok(q1Html.includes("Hero Agent Name"));

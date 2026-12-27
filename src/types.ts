@@ -48,6 +48,8 @@ export interface CriterionSpec {
   readonly id: string;
   readonly label: string;
   readonly weight: number;
+  readonly lowAnchor?: string;
+  readonly highAnchor?: string;
 }
 
 export interface ProofConfig {
@@ -102,9 +104,13 @@ export interface DirectoryEntity {
   readonly sources: readonly string[];
 }
 
+export type KarmaTierMascotId = "titan" | "dwarf" | "gnome" | "gremlin" | "goblin";
+
 export interface RatingTier {
   readonly id: RatingTierId;
   readonly label: string;
+  readonly mascot?: KarmaTierMascotId;
+  readonly mascotLabel?: string;
   readonly min: number;
   readonly max: number;
   readonly tone: "positive" | "neutral" | "caution";

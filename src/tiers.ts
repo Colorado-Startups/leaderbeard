@@ -14,7 +14,9 @@ export const DEFAULT_VISIBILITY_MODE: VisibilityMode = "top-public";
 export const RATING_TIERS: readonly RatingTier[] = [
   {
     id: "peak-backer",
-    label: "Peak Backer",
+    label: "Titan",
+    mascot: "titan",
+    mascotLabel: "Titan",
     min: 4.3,
     max: 5.0,
     tone: "positive",
@@ -23,7 +25,9 @@ export const RATING_TIERS: readonly RatingTier[] = [
   },
   {
     id: "basecamp-ally",
-    label: "Basecamp Ally",
+    label: "Dwarf",
+    mascot: "dwarf",
+    mascotLabel: "Dwarf",
     min: 3.6,
     max: 4.29,
     tone: "positive",
@@ -32,7 +36,9 @@ export const RATING_TIERS: readonly RatingTier[] = [
   },
   {
     id: "trail-partner",
-    label: "Trail Partner",
+    label: "Gnome",
+    mascot: "gnome",
+    mascotLabel: "Gnome",
     min: 2.8,
     max: 3.59,
     tone: "neutral",
@@ -41,7 +47,9 @@ export const RATING_TIERS: readonly RatingTier[] = [
   },
   {
     id: "rocky-path",
-    label: "Rocky Path",
+    label: "Gremlin",
+    mascot: "gremlin",
+    mascotLabel: "Gremlin",
     min: 2.0,
     max: 2.79,
     tone: "caution",
@@ -50,7 +58,9 @@ export const RATING_TIERS: readonly RatingTier[] = [
   },
   {
     id: "greedy-goblin",
-    label: "Greedy Goblin",
+    label: "Goblin",
+    mascot: "goblin",
+    mascotLabel: "Goblin",
     min: 1.0,
     max: 1.99,
     tone: "caution",
