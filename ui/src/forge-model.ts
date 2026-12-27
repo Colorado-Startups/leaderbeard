@@ -466,7 +466,7 @@ export const SHIELD_CARDS: readonly ShieldCardMeta[] = [
   {
     id: "bayesianEnabled",
     title: "Bayesian Shrinkage Shield",
-    bonusLabel: "+0.4x",
+    bonusLabel: "+0.5x",
     plainSummary: "Pulls small sample counts toward neutral 3.0 so early spikes never game rank.",
   },
   {
@@ -478,7 +478,7 @@ export const SHIELD_CARDS: readonly ShieldCardMeta[] = [
   {
     id: "verificationEnabled",
     title: "Turnstile + Email Verify",
-    bonusLabel: "+0.4x",
+    bonusLabel: "+0.5x",
     plainSummary: "Blocks bots and duplicate rater hashes while keeping raw emails off public pages.",
   },
   {
@@ -1104,7 +1104,7 @@ export function runBossBattle(
     if (state.bosses.faults.brigaderSwarm) {
       const leakedCheck = aggregateCommunityKarma(faultRows, faultConfig);
       if (leakedCheck.entries.some((e) => e.ratingsCount < config.karma.minPublicRatings)) {
-        findings.push("Fault probe exposed low-quorum ratings publicly before reaching N >= 5.");
+        findings.push(`Fault probe exposed low-quorum ratings publicly before reaching N >= ${config.karma.minPublicRatings}.`);
       }
     }
     if (!state.shields.verificationEnabled) {

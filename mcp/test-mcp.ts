@@ -201,7 +201,7 @@ test("dual-spec MCP: 2026-07-28 server/discover, per-request version metadata, a
   assert.equal(unknownMethod?.error?.code, -32601);
 });
 
-test("all 6 read-only tools work and preserve top-public and Proof privacy boundaries", () => {
+test("all 6 read-only tools work and publish all five tiers in default full-public mode with Proof privacy intact", () => {
   const core = createLeaderbeardCore(DEFAULT_LEADERBEARD_DATASET);
 
   const listReply = core.handleMessage({ jsonrpc: "2.0", id: 1, method: "tools/list" });
@@ -219,19 +219,19 @@ test("all 6 read-only tools work and preserve top-public and Proof privacy bound
   assert.equal((proof.standings as Array<{ targetId: string }>)[0]?.targetId, "alpenglow-compute");
   assert.equal((proof.standings as Array<{ displayRange: string }>)[0]?.displayRange, "$1M to $10M");
 
-  // 3. karma_leaderboard (caution entity hidden in top-public mode, <5 quorum collecting)
+  // 3. karma_leaderboard (all 5 tiers public at quorum in full-public mode; <5 quorum collecting)
   const karma = core.runTool("karma_leaderboard", {});
-  assert.equal(karma.count, 2);
+  assert.equal(karma.count, 3);
   assert.equal(karma.collectingCount, 1);
-  assert.equal(karma.gatedCount, 1);
+  assert.equal(karma.gatedCount, 0);
   const karmaIds = (karma.entries as Array<{ targetId: string }>).map((e) => e.targetId);
-  assert.deepEqual(karmaIds, ["alpenglow-compute", "aspen-bio-systems"]);
+  assert.deepEqual(karmaIds, ["alpenglow-compute", "aspen-bio-systems", "silverton-open-data"]);
 
-  // 4. entity_profile (gated entity exposes no score)
-  const gatedProfile = core.runTool("entity_profile", { id: "silverton-open-data" });
-  assert.equal(gatedProfile.found, true);
-  assert.equal((gatedProfile.karmaStatus as { status: string }).status, "gated");
-  assert.equal("aggregate" in (gatedProfile.karmaStatus as Record<string, unknown>), false);
+  // 4. entity_profile (low-scoring entity publishes publicly once quorum is reached)
+  const cautionProfile = core.runTool("entity_profile", { id: "silverton-open-data" });
+  assert.equal(cautionProfile.found, true);
+  assert.equal((cautionProfile.karmaStatus as { status: string }).status, "public");
+  assert.equal("aggregate" in (cautionProfile.karmaStatus as Record<string, unknown>), true);
 
   const collectingProfile = core.runTool("entity_profile", { id: "front-range-robotics" });
   assert.equal((collectingProfile.karmaStatus as { status: string }).status, "collecting");

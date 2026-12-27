@@ -311,6 +311,19 @@ test("read path enforces top-public caution gating when VISIBILITY_MODE is top-p
   assert.equal(gated.karma, null);
 });
 
+test("read path auto-recomputes legacy NULL-score gated-caution rows in full-public mode", async () => {
+  const { env, handler } = setupTestHarness();
+  // Do NOT call recomputeAggregates first; seeded 0002_seed_demo.sql has front-range-grid as gated-caution with NULL scores.
+  const dir = (await handler
+    .fetch(new Request("https://leaderbeard.example/directory.json"), env)
+    .then((r) => r.json())) as DirectoryPayload;
+  const published = dir.entities.find((e) => e.id === "front-range-grid");
+  assert.ok(published);
+  assert.equal(published.visibilityStatus, "public");
+  assert.ok(published.karma !== null);
+  assert.equal(published.karma.tier.label, "Gremlin");
+});
+
 test("zero PII or raw USD figures leak across public HTML and JSON endpoints", async () => {
   const { sqlite, env, handler } = setupTestHarness({
     authMode: "email-token",
