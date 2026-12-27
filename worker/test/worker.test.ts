@@ -287,8 +287,9 @@ test("seeded directory is alphabetically sorted, validator-compliant, and hides 
   assert.equal((html.match(/class="tier-portrait"/g) ?? []).length, 5);
   const directoryTableMatch = html.match(/<h2>Directory A-Z, Proof[\s\S]*?<tbody>([\s\S]*?)<\/tbody>/);
   assert.ok(directoryTableMatch, "expected Directory A-Z table body");
-  assert.equal(directoryTableMatch[1].includes("Gremlin"), false);
-  assert.equal(directoryTableMatch[1].includes("Goblin"), false);
+  const directoryTbody = directoryTableMatch[1] ?? "";
+  assert.equal(directoryTbody.includes("Gremlin"), false);
+  assert.equal(directoryTbody.includes("Goblin"), false);
 });
 
 test("read path enforces top-public caution gating even if aggregate row was stored as public", async () => {
