@@ -83,13 +83,13 @@ topic_blueprints:
     proof_metric_name: "Past-Year Economic Activity ($ = Revenue + Fundraised + Costs)"
     proof_unit: usd
     criteria:
-      - { id: product_innovation, label: "Product Magic & Craft", weight: 0.20 }
-      - { id: customer_traction, label: "Real Customer Love", weight: 0.20 }
-      - { id: founder_grit, label: "Founder Grit", weight: 0.15 }
-      - { id: colorado_impact, label: "World & Colorado Good", weight: 0.15 }
-      - { id: team_culture, label: "Dream Team Culture", weight: 0.10 }
-      - { id: market_ambition, label: "Bold Bet", weight: 0.10 }
-      - { id: momentum, label: "Shipping Velocity", weight: 0.10 }
+      - { id: product_innovation, label: "Product Magic & Craft", weight: 0.20, low_anchor: "Vaporware", high_anchor: "Users would riot if it vanished" }
+      - { id: customer_traction, label: "Real Customer Love", weight: 0.20, low_anchor: "Just LinkedIn hype", high_anchor: "Word-of-mouth wildfire" }
+      - { id: founder_grit, label: "Founder Grit", weight: 0.15, low_anchor: "Folds at first bump", high_anchor: "Ships through thin air" }
+      - { id: colorado_impact, label: "World & Colorado Good", weight: 0.15, low_anchor: "Net drain", high_anchor: "Lifts the whole state" }
+      - { id: team_culture, label: "Dream Team Culture", weight: 0.10, low_anchor: "Burnout factory", high_anchor: "Friends beg to work here" }
+      - { id: market_ambition, label: "Bold Bet", weight: 0.10, low_anchor: "Tiny copycat", high_anchor: "Category-defining swing" }
+      - { id: momentum, label: "Shipping Velocity", weight: 0.10, low_anchor: "Stuck in neutral", high_anchor: "Shipping every week" }
 
   - id: investors
     title: Investment Firms Leaderboard
@@ -100,13 +100,13 @@ topic_blueprints:
     proof_metric_name: "Past-Year Verified Amount Invested ($)"
     proof_unit: usd
     criteria:
-      - { id: founder_friendliness, label: "Clean Terms & Fair Play", weight: 0.20 }
-      - { id: process_speed, label: "Fast No, Clear Yes", weight: 0.15 }
-      - { id: post_invest_support, label: "In-the-Trenches Backup", weight: 0.15 }
-      - { id: colorado_commitment, label: "Colorado Roots & Good", weight: 0.15 }
-      - { id: domain_insight, label: "Smart Money", weight: 0.15 }
-      - { id: follow_on_network, label: "Follow-On Firepower", weight: 0.10 }
-      - { id: communication_trust, label: "Straight Shooter", weight: 0.10 }
+      - { id: founder_friendliness, label: "Clean Terms & Fair Play", weight: 0.20, low_anchor: "Predatory traps", high_anchor: "Textbook founder-friendly" }
+      - { id: process_speed, label: "Fast No, Clear Yes", weight: 0.15, low_anchor: "Ghosted for months", high_anchor: "Clear decision on schedule" }
+      - { id: post_invest_support, label: "In-the-Trenches Backup", weight: 0.15, low_anchor: "Vanishes post-wire", high_anchor: "First call when things break" }
+      - { id: colorado_commitment, label: "Colorado Roots & Good", weight: 0.15, low_anchor: "Flyover tourist", high_anchor: "Shows up for local founders" }
+      - { id: domain_insight, label: "Smart Money", weight: 0.15, low_anchor: "Generic MBA cliches", high_anchor: "Sharp sector edge" }
+      - { id: follow_on_network, label: "Follow-On Firepower", weight: 0.10, low_anchor: "Dead-end cap table", high_anchor: "Opens next-round doors" }
+      - { id: communication_trust, label: "Straight Shooter", weight: 0.10, low_anchor: "Boardroom politics", high_anchor: "Radical candor and trust" }
 
   - id: angel-investors
     title: Angel Investors Leaderboard
@@ -123,13 +123,13 @@ topic_blueprints:
     proof_metric_name: "Past-Year Verified Personal Capital Invested ($)"
     proof_unit: usd
     criteria:
-      - { id: founder_friendliness, label: "First-Check Conviction & Fair Terms", weight: 0.20 }
-      - { id: decision_speed, label: "Quick, Clean Check", weight: 0.15 }
-      - { id: hands_on_help, label: "Speed-Dial Intros", weight: 0.15 }
-      - { id: world_impact, label: "Good-Karma Human", weight: 0.15 }
-      - { id: domain_operator_insight, label: "Scar-Tissue Wisdom", weight: 0.15 }
-      - { id: follow_on_network, label: "Co-Investor Pull", weight: 0.10 }
-      - { id: communication_trust, label: "Zero-Ego Candor", weight: 0.10 }
+      - { id: founder_friendliness, label: "First-Check Conviction & Fair Terms", weight: 0.20, low_anchor: "Heavy strings attached", high_anchor: "Simple SAFE, pure belief" }
+      - { id: decision_speed, label: "Quick, Clean Check", weight: 0.15, low_anchor: "Endless coffee chats", high_anchor: "Decides fast, wires on time" }
+      - { id: hands_on_help, label: "Speed-Dial Intros", weight: 0.15, low_anchor: "All talk, no intros", high_anchor: "Unlocks customers in one text" }
+      - { id: world_impact, label: "Good-Karma Human", weight: 0.15, low_anchor: "Extractive vibe", high_anchor: "Pays it forward everywhere" }
+      - { id: domain_operator_insight, label: "Scar-Tissue Wisdom", weight: 0.15, low_anchor: "Backseat driver", high_anchor: "Real operator playbook" }
+      - { id: follow_on_network, label: "Co-Investor Pull", weight: 0.10, low_anchor: "Solo dead end", high_anchor: "Rallies top angels and seeds" }
+      - { id: communication_trust, label: "Zero-Ego Candor", weight: 0.10, low_anchor: "High-maintenance ego", high_anchor: "Low drama, high trust" }
 
   - id: sponsors
     title: Sponsors Leaderboard
@@ -141,13 +141,13 @@ topic_blueprints:
     proof_metric_name: "Past-Year Verified Amount Sponsored ($)"
     proof_unit: usd
     criteria:
-      - { id: founder_value, label: "Real Founder Perks", weight: 0.20 }
-      - { id: program_backing, label: "Year-Round Backing", weight: 0.20 }
-      - { id: low_pitch_respect, label: "Zero-Spam Respect", weight: 0.15 }
-      - { id: grassroots_commitment, label: "Grassroots Heart", weight: 0.15 }
-      - { id: mentor_access, label: "Beyond-the-Check Access", weight: 0.10 }
-      - { id: regional_reach, label: "Statewide Love", weight: 0.10 }
-      - { id: reliability, label: "Keeps Promises", weight: 0.10 }
+      - { id: founder_value, label: "Real Founder Perks", weight: 0.20, low_anchor: "Swag nobody wants", high_anchor: "Meaningful credits, cash, or space" }
+      - { id: program_backing, label: "Year-Round Backing", weight: 0.20, low_anchor: "One banner drop", high_anchor: "Shows up all year long" }
+      - { id: low_pitch_respect, label: "Zero-Spam Respect", weight: 0.15, low_anchor: "Cold-pitch ambush", high_anchor: "Supports the room, never spams" }
+      - { id: grassroots_commitment, label: "Grassroots Heart", weight: 0.15, low_anchor: "Logo-only PR play", high_anchor: "Genuinely backs local builders" }
+      - { id: mentor_access, label: "Beyond-the-Check Access", weight: 0.10, low_anchor: "Check only", high_anchor: "Brings experts and warm intros" }
+      - { id: regional_reach, label: "Statewide Love", weight: 0.10, low_anchor: "One zip code only", high_anchor: "Reaches across Colorado regions" }
+      - { id: reliability, label: "Keeps Promises", weight: 0.10, low_anchor: "Chasing invoices", high_anchor: "Delivers on time, every time" }
 
   - id: mentors
     title: Mentors Leaderboard
@@ -159,13 +159,13 @@ topic_blueprints:
     proof_metric_name: "Past-Year Verified Time Mentored (Hours)"
     proof_unit: hours
     criteria:
-      - { id: world_impact, label: "Good-Karma Energy", weight: 0.20 }
-      - { id: goodwill_generosity, label: "No-Strings Generosity", weight: 0.20 }
-      - { id: founder_benefit, label: "Real Founder Wins", weight: 0.15 }
-      - { id: actionable_guidance, label: "Unstuck Factor", weight: 0.15 }
-      - { id: colorado_commitment, label: "Colorado Connector", weight: 0.10 }
-      - { id: responsiveness, label: "Shows Up", weight: 0.10 }
-      - { id: inclusivity_trust, label: "Warm, Candid Room", weight: 0.10 }
+      - { id: world_impact, label: "Good-Karma Energy", weight: 0.20, low_anchor: "Self-promoting", high_anchor: "Builds founders for the long haul" }
+      - { id: goodwill_generosity, label: "No-Strings Generosity", weight: 0.20, low_anchor: "Hidden sales pitch", high_anchor: "Gives freely, asks nothing back" }
+      - { id: founder_benefit, label: "Real Founder Wins", weight: 0.15, low_anchor: "Nice chat, zero impact", high_anchor: "Changed the company trajectory" }
+      - { id: actionable_guidance, label: "Unstuck Factor", weight: 0.15, low_anchor: "Vague platitudes", high_anchor: "Tactics you can use Monday" }
+      - { id: colorado_commitment, label: "Colorado Connector", weight: 0.10, low_anchor: "Siloed", high_anchor: "Plugs you into the right locals" }
+      - { id: responsiveness, label: "Shows Up", weight: 0.10, low_anchor: "Flakes on office hours", high_anchor: "Replies fast, follows through" }
+      - { id: inclusivity_trust, label: "Warm, Candid Room", weight: 0.10, low_anchor: "Gatekeeps newcomers", high_anchor: "Safe, honest space for all" }
 
   - id: contributors
     title: Contributors Leaderboard
@@ -177,13 +177,13 @@ topic_blueprints:
     proof_metric_name: "Public-Repo Absolute Lines Changed (|additions| + |deletions|)"
     proof_unit: lines
     criteria:
-      - { id: world_impact, label: "Open-State Impact", weight: 0.20 }
-      - { id: code_craft, label: "Clean Craft & Debt Slayer", weight: 0.20 }
-      - { id: constructive_reviews, label: "Unblocker PR Reviews", weight: 0.15 }
-      - { id: docs_clarity, label: "Crystal-Clear Docs & Tests", weight: 0.15 }
-      - { id: colorado_ecosystem, label: "Colorado Builder Pride", weight: 0.10 }
-      - { id: responsiveness, label: "Reliable Shipper", weight: 0.10 }
-      - { id: inclusivity_trust, label: "Welcoming Teammate", weight: 0.10 }
+      - { id: world_impact, label: "Open-State Impact", weight: 0.20, low_anchor: "Drive-by noise", high_anchor: "Powers tools every founder uses" }
+      - { id: code_craft, label: "Clean Craft & Debt Slayer", weight: 0.20, low_anchor: "Fragile hacks", high_anchor: "Crisp code and bold deletions" }
+      - { id: constructive_reviews, label: "Unblocker PR Reviews", weight: 0.15, low_anchor: "Nitpick gatekeeper", high_anchor: "Kind reviews that get PRs shipped" }
+      - { id: docs_clarity, label: "Crystal-Clear Docs & Tests", weight: 0.15, low_anchor: "Zero context", high_anchor: "Leaves repos easier to grok" }
+      - { id: colorado_ecosystem, label: "Colorado Builder Pride", weight: 0.10, low_anchor: "Disconnected", high_anchor: "Champions local open source" }
+      - { id: responsiveness, label: "Reliable Shipper", weight: 0.10, low_anchor: "Drops and disappears", high_anchor: "Follows through to green CI" }
+      - { id: inclusivity_trust, label: "Welcoming Teammate", weight: 0.10, low_anchor: "Intimidating", high_anchor: "Helps newcomers land PR #1" }
 
   - id: economic-development
     title: Economic Development & SBDC Leaderboard
@@ -200,13 +200,13 @@ topic_blueprints:
     proof_metric_name: "Past-Year Verified Capital & Grants Facilitated ($)"
     proof_unit: usd
     criteria:
-      - { id: founder_access, label: "Red-Tape Buster", weight: 0.20 }
-      - { id: capital_navigation, label: "Grant & Capital GPS", weight: 0.20 }
-      - { id: practical_outcomes, label: "Real Local Outcomes", weight: 0.15 }
-      - { id: world_impact, label: "Community Vitality", weight: 0.15 }
-      - { id: responsiveness, label: "Calls Back Fast", weight: 0.10 }
-      - { id: rural_reach, label: "Rural & Statewide Reach", weight: 0.10 }
-      - { id: transparency_trust, label: "Public Good & Trust", weight: 0.10 }
+      - { id: founder_access, label: "Red-Tape Buster", weight: 0.20, low_anchor: "Endless forms and runaround", high_anchor: "Easy door, free practical help" }
+      - { id: capital_navigation, label: "Grant & Capital GPS", weight: 0.20, low_anchor: "Links to broken PDFs", high_anchor: "Hands-on grant and loan wins" }
+      - { id: practical_outcomes, label: "Real Local Outcomes", weight: 0.15, low_anchor: "Check-the-box workshop", high_anchor: "Measurable jobs and revenue" }
+      - { id: world_impact, label: "Community Vitality", weight: 0.15, low_anchor: "Status quo", high_anchor: "Visibly strengthens the region" }
+      - { id: responsiveness, label: "Calls Back Fast", weight: 0.10, low_anchor: "Voicemail abyss", high_anchor: "Prompt human follow-through" }
+      - { id: rural_reach, label: "Rural & Statewide Reach", weight: 0.10, low_anchor: "Metro-only focus", high_anchor: "Shows up in every county" }
+      - { id: transparency_trust, label: "Public Good & Trust", weight: 0.10, low_anchor: "Opaque favorites", high_anchor: "Fair, open, mission-first" }
 
   - id: nonprofits
     title: Nonprofits & Civic Hubs Leaderboard

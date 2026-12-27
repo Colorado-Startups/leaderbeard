@@ -48,6 +48,8 @@ export interface CriterionSpec {
   readonly id: string;
   readonly label: string;
   readonly weight: number;
+  readonly lowAnchor?: string;
+  readonly highAnchor?: string;
 }
 
 export interface ProofConfig {
