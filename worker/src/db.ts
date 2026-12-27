@@ -227,7 +227,7 @@ export function resolveWorkerProofUnit(topicRaw: string | undefined): "usd" | "h
 }
 
 export function buildWorkerKarmaConfig(env: Pick<WorkerEnv, "VISIBILITY_MODE">): KarmaConfig {
-  const mode: VisibilityMode = env.VISIBILITY_MODE === "full-public" ? "full-public" : "top-public";
+  const mode: VisibilityMode = env.VISIBILITY_MODE === "top-public" ? "top-public" : "full-public";
   return {
     priorMean: 3.0,
     bayesianM: 10,
@@ -592,6 +592,7 @@ export async function getPublicDirectory(
   db: D1Database,
   karmaConfig: KarmaConfig,
   proofUnit: "usd" | "hours" = "usd",
+  hasRecomputed = false,
 ): Promise<PublicEntityRecord[]> {
   const res = await db
     .prepare(
@@ -612,6 +613,17 @@ export async function getPublicDirectory(
     )
     .bind(proofUnit)
     .all<JoinedEntityRow>();
+
+  // If switching an existing DB from top-public to full-public, materialized gated-caution rows
+  // have NULL scores/tiers until recomputed once. Recompute cleanly on read before returning.
+  if (
+    !hasRecomputed &&
+    karmaConfig.visibilityMode === "full-public" &&
+    res.results.some((r) => r.visibility_status === "gated-caution" && r.bayesian_score === null)
+  ) {
+    await recomputeAggregates(db, karmaConfig, new Date().toISOString(), { proofUnit });
+    return getPublicDirectory(db, karmaConfig, proofUnit, true);
+  }
 
   const minPublic = karmaConfig.minPublicRatings;
   const isHoursRange = (range: string | null | undefined): boolean =>
@@ -634,7 +646,7 @@ export async function getPublicDirectory(
       !(karmaConfig.visibilityMode === "top-public" && isCautionRow);
 
     const isPublic =
-      storedStatus === "public" &&
+      (storedStatus === "public" || (karmaConfig.visibilityMode === "full-public" && storedStatus === "gated-caution")) &&
       ratingsCount >= minPublic &&
       row.bayesian_score !== null &&
       row.weighted_score !== null &&
@@ -645,7 +657,8 @@ export async function getPublicDirectory(
 
     const effectiveVisibilityStatus: VisibilityStatus = isPublic
       ? "public"
-      : storedStatus === "gated-caution" || (karmaConfig.visibilityMode === "top-public" && ratingsCount >= minPublic && isCautionRow)
+      : karmaConfig.visibilityMode === "top-public" &&
+          (storedStatus === "gated-caution" || (ratingsCount >= minPublic && isCautionRow))
         ? "gated-caution"
         : "collecting";
 

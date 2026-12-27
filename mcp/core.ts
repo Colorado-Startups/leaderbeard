@@ -171,7 +171,7 @@ const TOOL_SPECS: Record<
   },
   karma_leaderboard: {
     title: "Community Karma Leaderboard",
-    summary: "Query Bayesian and 24-month decayed Community Karma standings honoring top-public quorum gating.",
+    summary: "Query Bayesian and 24-month decayed Community Karma standings honoring quorum and visibility mode.",
     properties: {
       tier: {
         type: "string",

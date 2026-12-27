@@ -192,7 +192,7 @@ export function computeSynergyMultiplier(shields: SynergyShieldInput): {
     activeCount += 1;
   }
   if (shields.bayesianEnabled) {
-    bonus += 0.4;
+    bonus += 0.5;
     activeCount += 1;
   }
   if (shields.recencyDecayEnabled) {
@@ -200,7 +200,7 @@ export function computeSynergyMultiplier(shields: SynergyShieldInput): {
     activeCount += 1;
   }
   if (shields.verificationEnabled) {
-    bonus += 0.4;
+    bonus += 0.5;
     activeCount += 1;
   }
   if (shields.rawPurgeEnabled) {
@@ -208,10 +208,9 @@ export function computeSynergyMultiplier(shields: SynergyShieldInput): {
     activeCount += 1;
   }
   if (shields.topPublicEnabled) {
-    bonus += 0.2;
     activeCount += 1;
   }
-  const multiplier = Math.round((1.0 + bonus) * 10) / 10;
+  const multiplier = Math.min(3.0, Math.round((1.0 + bonus) * 10) / 10);
   const label =
     multiplier >= 2.8 ? "Grand Herald Integrity" : multiplier >= 2.0 ? "Shielded Standing" : "Starter Ledger";
   return { multiplier, activeCount, label };

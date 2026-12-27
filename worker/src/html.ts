@@ -104,7 +104,7 @@ function renderQuadrantSvg(
       <text x="16" y="${padTop + plotH / 2}" text-anchor="middle" transform="rotate(-90 16 ${padTop + plotH / 2})" font-size="12" font-weight="600" fill="#334155">Bayesian Karma (1.0 to 5.0)</text>
       ${points}
     </svg>
-    <p class="muted">Plotted ${plottedEntities.length} entities with both verified Proof and public Karma; ${unplottedCount} entities remain unplotted while collecting quorum, single-pillar, or member-gated.</p>`;
+    <p class="muted">Plotted ${plottedEntities.length} entities with both verified Proof and public Karma; ${unplottedCount} entities remain unplotted while collecting quorum or single-pillar.</p>`;
 }
 
 function renderLeagueTable(
@@ -494,7 +494,7 @@ export function renderLeaderboardHtml(
           <h1>${escapeHtml(stats.communityName)}</h1>
           <p>${escapeHtml(AI_DISCLOSURE)}</p>
         </div>
-        <div class="synergy-badge">${stats.integritySynergy.multiplier.toFixed(1)}x ${escapeHtml(stats.integritySynergy.label)} (${stats.integritySynergy.activeCount}/6 Shields)</div>
+        <div class="synergy-badge">${stats.integritySynergy.multiplier.toFixed(1)}x ${escapeHtml(stats.integritySynergy.label)} (${stats.integritySynergy.activeCount}/5 Core Shields)</div>
       </div>
     </header>
 
@@ -539,7 +539,7 @@ export function renderLeaderboardHtml(
 
     <section class="card" data-karma-tier-ladder>
       <h2>5-Tier Karma Ladder</h2>
-      <p class="muted">Caution tiers (Gremlin and Goblin) remain gated to verified community members in top-public mode.</p>
+      <p class="muted">All five tiers, including Gremlin and Goblin, publish publicly once an entity reaches quorum (N &gt;= 5).</p>
       <div class="tier-ladder-grid">
         ${RATING_TIERS.map((tier) => {
           const portrait = portraitForTierId(tier.id);

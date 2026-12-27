@@ -43,7 +43,7 @@ test("Q0 starts at 20% endowed progress with 3.0x Grand Herald Integrity and all
   assert.equal(computeProgressPercent(initial), 20);
   const synergy = getForgeSynergy(initial);
   assert.equal(synergy.multiplier, 3.0);
-  assert.equal(synergy.activeCount, 6);
+  assert.equal(synergy.activeCount, 5);
   assert.equal(synergy.label, "Grand Herald Integrity");
 
   assert.equal(TOPIC_BLUEPRINTS.length, 10);
@@ -93,14 +93,14 @@ test("Balatro Synergy Deck, weight rebalance, and Live 2D Quadrant Simulator res
   state = rebalanceCriteriaWeights(state);
   assert.equal(getForgeSynergy(state).multiplier, 3.0);
 
-  // Toggling Bayesian + Top-Public shields changes synergy and quadrant visibility
+  // Toggling Bayesian shield changes synergy (-0.5x); all 5 tiers publish publicly in default full-public mode
   state = toggleShieldCard(state, "bayesianEnabled");
-  assert.equal(getForgeSynergy(state).multiplier, 2.6);
+  assert.equal(getForgeSynergy(state).multiplier, 2.5);
 
   const simBase = simulateQuadrant(state);
   assert.equal(simBase.collectingCount, 1);
-  assert.equal(simBase.gatedCount, 1);
-  assert.equal(simBase.plottedCount, 3);
+  assert.equal(simBase.gatedCount, 0);
+  assert.equal(simBase.plottedCount, 4);
 
   // Adding +3 verified ratings moves the collecting org (3 -> 6) past quorum 5
   const simPlus = simulateQuadrant(updateSimulatorControl(state, "extraRatingsPerEntity", 3));
@@ -122,11 +122,10 @@ test("HUD toggles (Express Mode, Hide Game HUD, Pause Motion) and Advanced drawe
   assert.ok(html.includes("AI-powered Hero Agent"));
   assert.ok(html.includes("can make mistakes"));
   assert.ok(html.includes("Bayesian formula:"));
-  // Top-public caution tier labels never leak in public simulation table
+  // In default full-public mode, all 5 tiers (including Gremlin and Goblin) publish publicly in the sim table.
   const simTableMatch = html.match(/<table class="sim-table">[\s\S]*?<\/table>/);
   assert.ok(simTableMatch, "expected sim-table in Q2 markup");
-  assert.equal(simTableMatch[0].includes("Gremlin"), false);
-  assert.equal(simTableMatch[0].includes("Goblin"), false);
+  assert.ok(simTableMatch[0].includes("Gremlin"));
 
   // Character-register blueprints show all 5 Karma Tier portraits; Core-register stays text-only.
   const startupsQ2 = renderForgeMarkup(setActiveQuest(createInitialForgeState("startups"), "q2"));
