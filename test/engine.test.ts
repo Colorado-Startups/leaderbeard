@@ -194,10 +194,10 @@ test("2D quadrant, Balatro integrity multiplier, and validator self-test", () =>
     recencyDecayEnabled: true,
     verificationEnabled: true,
     rawPurgeEnabled: true,
-    topPublicEnabled: true,
+    topPublicEnabled: false,
   });
   assert.equal(full.multiplier, 3.0);
-  assert.equal(full.activeCount, 6);
+  assert.equal(full.activeCount, 5);
 
   runValidatorSelfTest();
 });

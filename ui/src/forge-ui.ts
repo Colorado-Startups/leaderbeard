@@ -580,7 +580,7 @@ function renderQuestBosses(state: ForgeState): string {
       id: "brigader-swarm" as const,
       faultKey: "brigaderSwarm" as keyof BossFaultFlags,
       title: state.hud.hideGameHud ? "Audit 2: Quorum & Caution Gate" : "Boss 2: Brigader Swarm",
-      summary: "Verifies low-quorum and caution-tier entities remain hidden in top-public mode with Bayesian + Turnstile shields active.",
+      summary: "Verifies low-quorum ratings stay hidden until N >= 5 with Bayesian + Turnstile shields active (all 5 tiers publish publicly at quorum).",
       result: b2,
       extra: "",
     },

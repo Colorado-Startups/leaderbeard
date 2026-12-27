@@ -21,7 +21,7 @@ flowchart LR
 | --- | --- | --- |
 | Verified Directory | Always on | Alphabetical A-to-Z records backed by first-party HTTPS sources with zero private financials in git |
 | Proof Pillar (`$` / `#`) | Annual (`March` intake, `April` reveal) | Past-year verified activity (`$`) or mentored hours (`#`); raw verification files purge `90` days post-publish |
-| Community Karma (`1` to `5`) | Always on | `5` to `7` weighted criteria (`sum = 1.00`) scoring impact, goodwill, and benefit to the world, Bayesian `m = 10` (`C = 3.0`), `24`-month half-life decay, `top-public` at `N >= 5` |
+| Community Karma (`1` to `5`) | Always on | `5` to `7` weighted criteria (`sum = 1.00`) scoring impact, goodwill, and benefit to the world, Bayesian `m = 10` (`C = 3.0`), `24`-month half-life decay, `full-public` across all 5 tiers at `N >= 5` |
 | 2D Quadrant | Always on | Plots verified Proof (`$`) against Community Karma (`Community Champions`, `Beloved Emerging`, `High Proof`, `Directory Only`) |
 
 ## Customer Blueprints Built on Leaderbeard

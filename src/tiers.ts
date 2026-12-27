@@ -9,7 +9,7 @@ export const DEFAULT_PRIOR_MEAN = 3.0;
 export const DEFAULT_BAYESIAN_M = 10;
 export const DEFAULT_HALF_LIFE_MONTHS = 24;
 export const DEFAULT_MIN_PUBLIC_RATINGS = 5;
-export const DEFAULT_VISIBILITY_MODE: VisibilityMode = "top-public";
+export const DEFAULT_VISIBILITY_MODE: VisibilityMode = "full-public";
 
 export const RATING_TIERS: readonly RatingTier[] = [
   {
@@ -53,7 +53,7 @@ export const RATING_TIERS: readonly RatingTier[] = [
     min: 2.0,
     max: 2.79,
     tone: "caution",
-    publicDefault: false,
+    publicDefault: true,
     summary: "Reported friction in responsiveness, terms, or alignment.",
   },
   {
@@ -64,8 +64,8 @@ export const RATING_TIERS: readonly RatingTier[] = [
     min: 1.0,
     max: 1.99,
     tone: "caution",
-    publicDefault: false,
-    summary: "Persistent verified red flags; gated to verified community members.",
+    publicDefault: true,
+    summary: "Persistent verified community red flags published publicly once quorum is reached.",
   },
 ];
 
@@ -89,5 +89,5 @@ export function isTierPublic(
   mode: VisibilityMode = DEFAULT_VISIBILITY_MODE,
 ): boolean {
   if (!Number.isInteger(ratingsCount) || ratingsCount < minPublicRatings) return false;
-  return mode === "full-public" || tier.publicDefault;
+  return mode === "full-public" || tier.tone !== "caution";
 }

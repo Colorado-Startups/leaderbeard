@@ -182,7 +182,7 @@ export function runValidatorSelfTest(): void {
       bayesianM: 10,
       halfLifeMonths: 24,
       minPublicRatings: 5,
-      visibilityMode: "top-public",
+      visibilityMode: "full-public",
       criteria: [
         { id: "c1", label: "One", weight: 0.2 },
         { id: "c2", label: "Two", weight: 0.2 },

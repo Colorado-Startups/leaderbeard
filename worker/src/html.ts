@@ -539,7 +539,7 @@ export function renderLeaderboardHtml(
 
     <section class="card" data-karma-tier-ladder>
       <h2>5-Tier Karma Ladder</h2>
-      <p class="muted">Caution tiers (Gremlin and Goblin) remain gated to verified community members in top-public mode.</p>
+      <p class="muted">All five tiers, including Gremlin and Goblin, publish publicly once an entity reaches quorum (N &gt;= 5).</p>
       <div class="tier-ladder-grid">
         ${RATING_TIERS.map((tier) => {
           const portrait = portraitForTierId(tier.id);

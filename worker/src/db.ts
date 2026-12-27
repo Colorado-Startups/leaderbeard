@@ -227,7 +227,7 @@ export function resolveWorkerProofUnit(topicRaw: string | undefined): "usd" | "h
 }
 
 export function buildWorkerKarmaConfig(env: Pick<WorkerEnv, "VISIBILITY_MODE">): KarmaConfig {
-  const mode: VisibilityMode = env.VISIBILITY_MODE === "full-public" ? "full-public" : "top-public";
+  const mode: VisibilityMode = env.VISIBILITY_MODE === "top-public" ? "top-public" : "full-public";
   return {
     priorMean: 3.0,
     bayesianM: 10,
@@ -634,7 +634,7 @@ export async function getPublicDirectory(
       !(karmaConfig.visibilityMode === "top-public" && isCautionRow);
 
     const isPublic =
-      storedStatus === "public" &&
+      (storedStatus === "public" || (karmaConfig.visibilityMode === "full-public" && storedStatus === "gated-caution")) &&
       ratingsCount >= minPublic &&
       row.bayesian_score !== null &&
       row.weighted_score !== null &&
@@ -645,7 +645,8 @@ export async function getPublicDirectory(
 
     const effectiveVisibilityStatus: VisibilityStatus = isPublic
       ? "public"
-      : storedStatus === "gated-caution" || (karmaConfig.visibilityMode === "top-public" && ratingsCount >= minPublic && isCautionRow)
+      : karmaConfig.visibilityMode === "top-public" &&
+          (storedStatus === "gated-caution" || (ratingsCount >= minPublic && isCautionRow))
         ? "gated-caution"
         : "collecting";
 

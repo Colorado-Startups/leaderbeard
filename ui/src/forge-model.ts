@@ -489,9 +489,9 @@ export const SHIELD_CARDS: readonly ShieldCardMeta[] = [
   },
   {
     id: "topPublicEnabled",
-    title: "Top-Public Caution Gating",
-    bonusLabel: "+0.2x",
-    plainSummary: "Keeps below-2.80 caution tiers member-gated instead of public shaming.",
+    title: "Top-Public Caution Shield (Optional)",
+    bonusLabel: "+0.0x",
+    plainSummary: "Optional: hides below-2.80 caution tiers from public view (off by default; all 5 tiers publish publicly at N >= 5).",
   },
 ];
 
@@ -626,7 +626,7 @@ export function createInitialForgeState(topic: TopicKind = "startups"): ForgeSta
       recencyDecayEnabled: true,
       verificationEnabled: true,
       rawPurgeEnabled: true,
-      topPublicEnabled: true,
+      topPublicEnabled: false,
     },
     simulator: {
       extraRatingsPerEntity: 0,
@@ -1096,15 +1096,15 @@ export function runBossBattle(
       ? ratingRows
       : ratingRows;
     const faultConfig = state.bosses.faults.brigaderSwarm
-      ? { ...config.karma, minPublicRatings: 1, visibilityMode: "full-public" as const }
+      ? { ...config.karma, minPublicRatings: 1 }
       : config.karma;
 
     const baseResult = runBossBrigaderSwarm(faultRows, faultConfig);
     const findings = [...baseResult.findings];
     if (state.bosses.faults.brigaderSwarm) {
       const leakedCheck = aggregateCommunityKarma(faultRows, faultConfig);
-      if (leakedCheck.entries.some((e) => e.tier.id === "rocky-path" || e.tier.id === "greedy-goblin")) {
-        findings.push("Fault probe exposed caution tier publicly without top-public gating.");
+      if (leakedCheck.entries.some((e) => e.ratingsCount < config.karma.minPublicRatings)) {
+        findings.push("Fault probe exposed low-quorum ratings publicly before reaching N >= 5.");
       }
     }
     if (!state.shields.verificationEnabled) {

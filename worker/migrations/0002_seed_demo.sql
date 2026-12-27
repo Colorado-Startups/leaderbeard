@@ -125,7 +125,7 @@ INSERT OR IGNORE INTO verified_ratings (id, target_id, rater_hash, score, criter
   ('vr-ccb-2', 'clear-creek-bio', 'demo-hash-ccb-2', 4.4, '{"product_innovation":4,"customer_traction":4,"founder_grit":5,"colorado_impact":5,"team_culture":4,"market_ambition":5,"momentum":4}', '2026-12-02T00:00:00.000Z', '2026-12-02T00:00:00.000Z'),
   ('vr-ccb-3', 'clear-creek-bio', 'demo-hash-ccb-3', 4.6, '{"product_innovation":5,"customer_traction":4,"founder_grit":5,"colorado_impact":5,"team_culture":4,"market_ambition":5,"momentum":4}', '2026-12-03T00:00:00.000Z', '2026-12-03T00:00:00.000Z');
 
--- front-range-grid: 10 ratings at 1.40 -> Bayesian score ~2.00 (Gremlin / caution tier, member-gated in top-public mode)
+-- front-range-grid: 10 ratings at 1.40 -> Bayesian score ~2.00 (Gremlin, published publicly in full-public mode)
 INSERT OR IGNORE INTO verified_ratings (id, target_id, rater_hash, score, criteria_json, verified_at, created_at) VALUES
   ('vr-frg-1', 'front-range-grid', 'demo-hash-frg-1', 1.4, '{"product_innovation":2,"customer_traction":1,"founder_grit":1,"colorado_impact":2,"team_culture":1,"market_ambition":2,"momentum":1}', '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z'),
   ('vr-frg-2', 'front-range-grid', 'demo-hash-frg-2', 1.3, '{"product_innovation":1,"customer_traction":1,"founder_grit":2,"colorado_impact":1,"team_culture":1,"market_ambition":2,"momentum":1}', '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z'),
@@ -213,7 +213,7 @@ INSERT OR IGNORE INTO entity_aggregates (
   ),
   (
     'front-range-grid', 10, NULL, NULL, NULL, NULL, NULL,
-    NULL, 2026, '$200K to $1M', 45, 25, 1, 'directory-only', 'gated-caution', '2026-12-05T00:00:00.000Z'
+    NULL, 2026, '$200K to $1M', 45, 25, 1, 'directory-only', 'public', '2026-12-05T00:00:00.000Z'
   ),
   (
     'mesa-water-tech', 8, 4.8, 3.8, 'basecamp-ally', 'Dwarf', 'positive',

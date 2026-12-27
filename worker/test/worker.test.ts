@@ -182,7 +182,7 @@ function setupTestHarness(options: {
     SITE_URL: "https://leaderbeard-demo.coloradostartups.workers.dev",
     TOPIC: options.topic ?? "startups",
     KEEPER_NAME: "Leaderbeard",
-    VISIBILITY_MODE: "top-public",
+    VISIBILITY_MODE: "full-public",
     TURNSTILE_SECRET_KEY: options.turnstileSecret,
     EMAIL_WEBHOOK_URL: options.emailWebhookUrl,
     ALLOW_DEMO_TOKEN_PREVIEW: options.allowDemoPreview ? "true" : undefined,
@@ -206,7 +206,7 @@ function setupTestHarness(options: {
   };
 }
 
-test("seeded directory is alphabetically sorted, validator-compliant, and hides <5 and caution tiers", async () => {
+test("seeded directory is alphabetically sorted, validator-compliant, and publishes all five tiers at quorum", async () => {
   const { env, handler } = setupTestHarness();
   await recomputeAggregates(env.DB, buildWorkerKarmaConfig(env), "2026-12-11T12:00:00.000Z");
 
@@ -249,12 +249,13 @@ test("seeded directory is alphabetically sorted, validator-compliant, and hides 
   assert.equal(pikesPeak.quorumProgress, "2/5");
   assert.equal(pikesPeak.karma, null);
 
-  // Caution-tier entity stays gated in top-public mode (zero score or caution tier label exposed).
+  // Caution-tier entity publishes publicly at quorum in default full-public mode.
   const frontRange = dir.entities.find((e) => e.id === "front-range-grid");
   assert.ok(frontRange);
-  assert.equal(frontRange.visibilityStatus, "gated-caution");
+  assert.equal(frontRange.visibilityStatus, "public");
   assert.equal(frontRange.quorumMet, true);
-  assert.equal(frontRange.karma, null);
+  assert.ok(frontRange.karma !== null);
+  assert.equal(frontRange.karma.tier.label, "Gremlin");
   assert.equal(frontRange.quadrantId, "directory-only");
 
   // Public stats endpoint reports league breakdowns and 3.0x synergy.
@@ -262,15 +263,15 @@ test("seeded directory is alphabetically sorted, validator-compliant, and hides 
   assert.equal(statsRes.status, 200);
   const stats = (await statsRes.json()) as StatsPayload;
   assert.equal(stats.totals.entities, 8);
-  assert.equal(stats.totals.publicKarmaEntities, 5);
+  assert.equal(stats.totals.publicKarmaEntities, 6);
   assert.equal(stats.totals.collectingEntities, 2);
-  assert.equal(stats.totals.gatedCautionEntities, 1);
+  assert.equal(stats.totals.gatedCautionEntities, 0);
   assert.equal(stats.totals.verifiedProofEntities, 5);
   assert.equal(stats.integritySynergy.multiplier, 3.0);
   assert.ok(stats.regionLeagues.length >= 4);
   assert.ok(stats.cohortLeagues.length >= 3);
 
-  // Light-only #001970 navy-floor HTML includes key surfaces and never leaks caution labels.
+  // Light-only #001970 navy-floor HTML includes key surfaces and publishes all 5 tiers in full-public mode.
   const htmlRes = await handler.fetch(new Request("https://leaderbeard.example/"), env);
   assert.equal(htmlRes.status, 200);
   const html = await htmlRes.text();
@@ -281,19 +282,18 @@ test("seeded directory is alphabetically sorted, validator-compliant, and hides 
   assert.ok(html.includes("Cohort Leagues"));
   assert.ok(html.includes("3/5 Collecting"));
   assert.ok(html.includes("2D Proof ($) x Community Karma Quadrant"));
-  assert.ok(html.includes("Member-gated"));
   assert.ok(html.includes("AI-powered Hero Agent"));
   assert.ok(html.includes("data-karma-tier-ladder"));
   assert.equal((html.match(/class="tier-portrait"/g) ?? []).length, 5);
   const directoryTableMatch = html.match(/<h2>Directory A-Z, Proof[\s\S]*?<tbody>([\s\S]*?)<\/tbody>/);
   assert.ok(directoryTableMatch, "expected Directory A-Z table body");
   const directoryTbody = directoryTableMatch[1] ?? "";
-  assert.equal(directoryTbody.includes("Gremlin"), false);
-  assert.equal(directoryTbody.includes("Goblin"), false);
+  assert.ok(directoryTbody.includes("Gremlin"));
 });
 
-test("read path enforces top-public caution gating even if aggregate row was stored as public", async () => {
+test("read path enforces top-public caution gating when VISIBILITY_MODE is top-public", async () => {
   const { sqlite, env, handler } = setupTestHarness();
+  const topPublicEnv = { ...env, VISIBILITY_MODE: "top-public" };
   sqlite
     .prepare(
       `UPDATE entity_aggregates
@@ -303,7 +303,7 @@ test("read path enforces top-public caution gating even if aggregate row was sto
     .run();
 
   const dir = (await handler
-    .fetch(new Request("https://leaderbeard.example/directory.json"), env)
+    .fetch(new Request("https://leaderbeard.example/directory.json"), topPublicEnv)
     .then((r) => r.json())) as DirectoryPayload;
   const gated = dir.entities.find((e) => e.id === "front-range-grid");
   assert.ok(gated);
@@ -858,7 +858,7 @@ test("/forge serves light-only Forge Setup UI and /mcp serves dual-spec live D1 
   const initJson = (await initRes.json()) as { result: { protocolVersion: string } };
   assert.equal(initJson.result.protocolVersion, "2025-06-18");
 
-  // 7. POST /mcp tools/call karma_leaderboard & entity_profile enforce top-public gating & zero private USD leaks
+  // 7. POST /mcp tools/call karma_leaderboard publishes all five tiers in default full-public mode & zero private leaks
   const karmaCallRes = await handler.fetch(
     new Request("https://leaderbeard.example/mcp", {
       method: "POST",
@@ -874,8 +874,8 @@ test("/forge serves light-only Forge Setup UI and /mcp serves dual-spec live D1 
   );
   assert.equal(karmaCallRes.status, 200);
   const karmaText = await karmaCallRes.text();
-  assert.equal(karmaText.includes("front-range-grid"), false);
-  assert.equal(karmaText.includes("Gremlin"), false);
+  assert.ok(karmaText.includes("front-range-grid"));
+  assert.ok(karmaText.includes("Gremlin"));
   assert.equal(karmaText.includes("demo-hash-"), false);
 
   const proofCallRes = await handler.fetch(
