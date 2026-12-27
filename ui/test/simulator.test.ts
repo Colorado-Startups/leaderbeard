@@ -123,8 +123,19 @@ test("HUD toggles (Express Mode, Hide Game HUD, Pause Motion) and Advanced drawe
   assert.ok(html.includes("can make mistakes"));
   assert.ok(html.includes("Bayesian formula:"));
   // Top-public caution tier labels never leak in public simulation table
-  assert.equal(html.includes("Gremlin"), false);
-  assert.equal(html.includes("Goblin"), false);
+  const simTableMatch = html.match(/<table class="sim-table">[\s\S]*?<\/table>/);
+  assert.ok(simTableMatch, "expected sim-table in Q2 markup");
+  assert.equal(simTableMatch[0].includes("Gremlin"), false);
+  assert.equal(simTableMatch[0].includes("Goblin"), false);
+
+  // Character-register blueprints show all 5 Karma Tier portraits; Core-register stays text-only.
+  const startupsQ2 = renderForgeMarkup(setActiveQuest(createInitialForgeState("startups"), "q2"));
+  assert.ok(startupsQ2.includes("data-karma-tier-ladder"));
+  assert.equal((startupsQ2.match(/class="tier-portrait"/g) ?? []).length, 5);
+  const sponsorsQ2 = renderForgeMarkup(setActiveQuest(createInitialForgeState("sponsors"), "q2"));
+  assert.ok(sponsorsQ2.includes("data-karma-tier-ladder"));
+  assert.equal(sponsorsQ2.includes("class=\"tier-portrait\""), false);
+  assert.equal(sponsorsQ2.includes("class=\"tier-portrait-inline\""), false);
 
   const q1Html = renderForgeMarkup(setActiveQuest(createInitialForgeState("startups"), "q1"));
   assert.ok(q1Html.includes("Hero Agent Name"));

@@ -6,6 +6,8 @@ import {
   LEGACY_PROTOCOL_VERSION,
 } from "@colorado-startups/character-kit/worker";
 import { AI_SURFACE_IDS, buildAllSurfaceConfigs } from "../../mcp/surfaces.ts";
+import { portraitForTierId } from "../../src/karma-tier-portraits.ts";
+import { RATING_TIERS } from "../../src/tiers.ts";
 import type { QuadrantId } from "../../src/types.ts";
 import {
   allBossesDefeated,
@@ -71,7 +73,10 @@ function quadrantLabel(quadrant: QuadrantId): string {
   }
 }
 
-export function renderQuadrantSimulatorSvg(sim: QuadrantSimulationResult): string {
+export function renderQuadrantSimulatorSvg(
+  sim: QuadrantSimulationResult,
+  showPortraits = true,
+): string {
   const width = 560;
   const height = 310;
   const padLeft = 56;
@@ -110,7 +115,11 @@ export function renderQuadrantSimulatorSvg(sim: QuadrantSimulationResult): strin
       const proofTxt = p.proofStanding ? `${escapeHtml(p.proofStanding.displayRange)} (${p.proofStanding.proofPercentile}th)` : "Pending March";
       let karmaTxt = `Collecting (${p.ratingsCount}/${p.quorumTarget})`;
       if (p.visibilityStatus === "public" && p.karmaAggregate) {
-        karmaTxt = `${p.karmaAggregate.bayesianScore.toFixed(2)} (${escapeHtml(p.karmaAggregate.tier.label)})`;
+        const tier = p.karmaAggregate.tier;
+        const iconHtml = showPortraits
+          ? `<img class="tier-portrait-inline" src="${portraitForTierId(tier.id).dataUri}" alt="" aria-hidden="true" width="22" height="22" />`
+          : "";
+        karmaTxt = `${iconHtml}${p.karmaAggregate.bayesianScore.toFixed(2)} (${escapeHtml(tier.label)})`;
       } else if (p.visibilityStatus === "gated-caution") {
         karmaTxt = "Member-gated (caution shielded)";
       }
@@ -276,6 +285,17 @@ function renderAdvancedPreview(state: ForgeState): string {
   return `${errHtml}<pre class="code-preview">${escapeHtml(JSON.stringify(config, null, 2))}</pre>`;
 }
 
+function renderKarmaTierLadder(coreRegisterOnly: boolean): string {
+  const items = RATING_TIERS.map((tier) => {
+    const portrait = portraitForTierId(tier.id);
+    const imgHtml = coreRegisterOnly
+      ? ""
+      : `<img class="tier-portrait" src="${portrait.dataUri}" alt="" aria-hidden="true" width="48" height="48" />`;
+    return `<div class="tier-ladder-item tier-ladder-item--${portrait.id}" data-karma-tier-card="${portrait.id}">${imgHtml}<span class="tier-ladder-label">${escapeHtml(tier.label)}</span><span class="tier-ladder-range">${tier.min.toFixed(2)} to ${tier.max.toFixed(2)}</span></div>`;
+  }).join("");
+  return `<div class="subcard" data-karma-tier-ladder><h3>5-Tier Karma Ladder</h3><div class="tier-ladder-grid">${items}</div></div>`;
+}
+
 function renderQuestQ2(state: ForgeState): string {
   const sim = simulateQuadrant(state);
   const synergy = getForgeSynergy(state);
@@ -374,8 +394,10 @@ function renderQuestQ2(state: ForgeState): string {
                 <input type="range" min="0" max="48" step="1" value="${state.simulator.ratingAgeMonths}" data-sim-field="ratingAgeMonths" />
               </label>
             </div>
-            <div data-region="quadrant-sim">${renderQuadrantSimulatorSvg(sim)}</div>
+            <div data-region="quadrant-sim">${renderQuadrantSimulatorSvg(sim, !state.coreRegisterOnly)}</div>
           </div>
+
+          ${renderKarmaTierLadder(state.coreRegisterOnly)}
 
           <div class="subcard">
             <button type="button" class="btn btn-secondary" data-action="toggle-advanced" aria-expanded="${state.advancedOpen ? "true" : "false"}">
@@ -784,7 +806,7 @@ function updateLiveRegions(root: HTMLElement, state: ForgeState): void {
   if (weightsSumEl) weightsSumEl.innerHTML = renderWeightsSummary(state);
 
   const simEl = root.querySelector<HTMLElement>('[data-region="quadrant-sim"]');
-  if (simEl) simEl.innerHTML = renderQuadrantSimulatorSvg(simulateQuadrant(state));
+  if (simEl) simEl.innerHTML = renderQuadrantSimulatorSvg(simulateQuadrant(state), !state.coreRegisterOnly);
 
   const advEl = root.querySelector<HTMLElement>('[data-region="advanced-preview"]');
   if (advEl && state.advancedOpen) advEl.innerHTML = renderAdvancedPreview(state);
