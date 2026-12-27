@@ -92,7 +92,7 @@ INSERT OR IGNORE INTO entities (id, name, website, region, cohort, sector, descr
   );
 
 -- Demo verified ratings (synthetic SHA-256 rater hashes, zero PII).
--- alpine-compute: 7 ratings at 4.80 -> Peak Backer / Basecamp Ally public
+-- alpine-compute: 7 ratings at 4.80 -> Titan / Dwarf public
 INSERT OR IGNORE INTO verified_ratings (id, target_id, rater_hash, score, criteria_json, verified_at, created_at) VALUES
   ('vr-ac-1', 'alpine-compute', 'demo-hash-ac-1', 4.8, '{"product_innovation":5,"customer_traction":5,"founder_grit":5,"colorado_impact":5,"team_culture":4,"market_ambition":5,"momentum":4}', '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z'),
   ('vr-ac-2', 'alpine-compute', 'demo-hash-ac-2', 4.9, '{"product_innovation":5,"customer_traction":5,"founder_grit":5,"colorado_impact":5,"team_culture":5,"market_ambition":5,"momentum":4}', '2026-12-02T00:00:00.000Z', '2026-12-02T00:00:00.000Z'),
@@ -102,7 +102,7 @@ INSERT OR IGNORE INTO verified_ratings (id, target_id, rater_hash, score, criter
   ('vr-ac-6', 'alpine-compute', 'demo-hash-ac-6', 4.7, '{"product_innovation":5,"customer_traction":4,"founder_grit":5,"colorado_impact":5,"team_culture":4,"market_ambition":5,"momentum":5}', '2026-12-06T00:00:00.000Z', '2026-12-06T00:00:00.000Z'),
   ('vr-ac-7', 'alpine-compute', 'demo-hash-ac-7', 4.9, '{"product_innovation":5,"customer_traction":5,"founder_grit":5,"colorado_impact":5,"team_culture":5,"market_ambition":4,"momentum":5}', '2026-12-07T00:00:00.000Z', '2026-12-07T00:00:00.000Z');
 
--- boulder-photonics: 6 ratings at 4.70 -> Basecamp Ally public
+-- boulder-photonics: 6 ratings at 4.70 -> Dwarf public
 INSERT OR IGNORE INTO verified_ratings (id, target_id, rater_hash, score, criteria_json, verified_at, created_at) VALUES
   ('vr-bp-1', 'boulder-photonics', 'demo-hash-bp-1', 4.7, '{"product_innovation":5,"customer_traction":5,"founder_grit":4,"colorado_impact":5,"team_culture":4,"market_ambition":5,"momentum":5}', '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z'),
   ('vr-bp-2', 'boulder-photonics', 'demo-hash-bp-2', 4.6, '{"product_innovation":5,"customer_traction":4,"founder_grit":5,"colorado_impact":5,"team_culture":4,"market_ambition":5,"momentum":4}', '2026-12-02T00:00:00.000Z', '2026-12-02T00:00:00.000Z'),
@@ -111,7 +111,7 @@ INSERT OR IGNORE INTO verified_ratings (id, target_id, rater_hash, score, criter
   ('vr-bp-5', 'boulder-photonics', 'demo-hash-bp-5', 4.7, '{"product_innovation":5,"customer_traction":5,"founder_grit":4,"colorado_impact":5,"team_culture":4,"market_ambition":5,"momentum":5}', '2026-12-05T00:00:00.000Z', '2026-12-05T00:00:00.000Z'),
   ('vr-bp-6', 'boulder-photonics', 'demo-hash-bp-6', 4.8, '{"product_innovation":5,"customer_traction":5,"founder_grit":5,"colorado_impact":4,"team_culture":5,"market_ambition":5,"momentum":4}', '2026-12-06T00:00:00.000Z', '2026-12-06T00:00:00.000Z');
 
--- canyon-robotics: 5 ratings at 3.50 -> Trail Partner public
+-- canyon-robotics: 5 ratings at 3.50 -> Gnome public
 INSERT OR IGNORE INTO verified_ratings (id, target_id, rater_hash, score, criteria_json, verified_at, created_at) VALUES
   ('vr-cr-1', 'canyon-robotics', 'demo-hash-cr-1', 3.5, '{"product_innovation":4,"customer_traction":3,"founder_grit":4,"colorado_impact":4,"team_culture":3,"market_ambition":3,"momentum":3}', '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z'),
   ('vr-cr-2', 'canyon-robotics', 'demo-hash-cr-2', 3.4, '{"product_innovation":4,"customer_traction":3,"founder_grit":3,"colorado_impact":4,"team_culture":3,"market_ambition":3,"momentum":4}', '2026-12-02T00:00:00.000Z', '2026-12-02T00:00:00.000Z'),
@@ -125,7 +125,7 @@ INSERT OR IGNORE INTO verified_ratings (id, target_id, rater_hash, score, criter
   ('vr-ccb-2', 'clear-creek-bio', 'demo-hash-ccb-2', 4.4, '{"product_innovation":4,"customer_traction":4,"founder_grit":5,"colorado_impact":5,"team_culture":4,"market_ambition":5,"momentum":4}', '2026-12-02T00:00:00.000Z', '2026-12-02T00:00:00.000Z'),
   ('vr-ccb-3', 'clear-creek-bio', 'demo-hash-ccb-3', 4.6, '{"product_innovation":5,"customer_traction":4,"founder_grit":5,"colorado_impact":5,"team_culture":4,"market_ambition":5,"momentum":4}', '2026-12-03T00:00:00.000Z', '2026-12-03T00:00:00.000Z');
 
--- front-range-grid: 10 ratings at 1.40 -> Bayesian score ~2.00 (Rocky Path / caution tier, member-gated in top-public mode)
+-- front-range-grid: 10 ratings at 1.40 -> Bayesian score ~2.00 (Gremlin / caution tier, member-gated in top-public mode)
 INSERT OR IGNORE INTO verified_ratings (id, target_id, rater_hash, score, criteria_json, verified_at, created_at) VALUES
   ('vr-frg-1', 'front-range-grid', 'demo-hash-frg-1', 1.4, '{"product_innovation":2,"customer_traction":1,"founder_grit":1,"colorado_impact":2,"team_culture":1,"market_ambition":2,"momentum":1}', '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z'),
   ('vr-frg-2', 'front-range-grid', 'demo-hash-frg-2', 1.3, '{"product_innovation":1,"customer_traction":1,"founder_grit":2,"colorado_impact":1,"team_culture":1,"market_ambition":2,"momentum":1}', '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z'),
@@ -138,7 +138,7 @@ INSERT OR IGNORE INTO verified_ratings (id, target_id, rater_hash, score, criter
   ('vr-frg-9', 'front-range-grid', 'demo-hash-frg-9', 1.4, '{"product_innovation":2,"customer_traction":1,"founder_grit":1,"colorado_impact":2,"team_culture":1,"market_ambition":2,"momentum":1}', '2026-12-05T00:00:00.000Z', '2026-12-05T00:00:00.000Z'),
   ('vr-frg-10', 'front-range-grid', 'demo-hash-frg-10', 1.4, '{"product_innovation":2,"customer_traction":1,"founder_grit":1,"colorado_impact":2,"team_culture":1,"market_ambition":2,"momentum":1}', '2026-12-05T00:00:00.000Z', '2026-12-05T00:00:00.000Z');
 
--- mesa-water-tech: 8 ratings at 4.80 -> Basecamp Ally public
+-- mesa-water-tech: 8 ratings at 4.80 -> Dwarf public
 INSERT OR IGNORE INTO verified_ratings (id, target_id, rater_hash, score, criteria_json, verified_at, created_at) VALUES
   ('vr-mwt-1', 'mesa-water-tech', 'demo-hash-mwt-1', 4.8, '{"product_innovation":5,"customer_traction":5,"founder_grit":5,"colorado_impact":5,"team_culture":4,"market_ambition":5,"momentum":4}', '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z'),
   ('vr-mwt-2', 'mesa-water-tech', 'demo-hash-mwt-2', 4.7, '{"product_innovation":5,"customer_traction":4,"founder_grit":5,"colorado_impact":5,"team_culture":4,"market_ambition":5,"momentum":5}', '2026-12-02T00:00:00.000Z', '2026-12-02T00:00:00.000Z'),
@@ -154,7 +154,7 @@ INSERT OR IGNORE INTO verified_ratings (id, target_id, rater_hash, score, criter
   ('vr-ppc-1', 'pikes-peak-cloud', 'demo-hash-ppc-1', 4.3, '{"product_innovation":4,"customer_traction":4,"founder_grit":5,"colorado_impact":4,"team_culture":4,"market_ambition":5,"momentum":4}', '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z'),
   ('vr-ppc-2', 'pikes-peak-cloud', 'demo-hash-ppc-2', 4.5, '{"product_innovation":5,"customer_traction":4,"founder_grit":5,"colorado_impact":5,"team_culture":4,"market_ambition":4,"momentum":4}', '2026-12-02T00:00:00.000Z', '2026-12-02T00:00:00.000Z');
 
--- poudre-valley-ai: 15 ratings at 4.90 -> Bayesian score ~4.18 -> Basecamp Ally (or 25 ratings -> 4.35 -> Peak Backer)
+-- poudre-valley-ai: 15 ratings at 4.90 -> Bayesian score ~4.18 -> Dwarf (or 25 ratings -> 4.35 -> Titan)
 INSERT OR IGNORE INTO verified_ratings (id, target_id, rater_hash, score, criteria_json, verified_at, created_at) VALUES
   ('vr-pva-1', 'poudre-valley-ai', 'demo-hash-pva-1', 4.9, '{"product_innovation":5,"customer_traction":5,"founder_grit":5,"colorado_impact":5,"team_culture":5,"market_ambition":5,"momentum":4}', '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z'),
   ('vr-pva-2', 'poudre-valley-ai', 'demo-hash-pva-2', 5.0, '{"product_innovation":5,"customer_traction":5,"founder_grit":5,"colorado_impact":5,"team_culture":5,"market_ambition":5,"momentum":5}', '2026-12-02T00:00:00.000Z', '2026-12-02T00:00:00.000Z'),
@@ -193,17 +193,17 @@ INSERT OR IGNORE INTO entity_aggregates (
   proof_verified, quadrant_id, visibility_status, updated_at
 ) VALUES
   (
-    'alpine-compute', 7, 4.8, 3.741, 'basecamp-ally', 'Basecamp Ally', 'positive',
+    'alpine-compute', 7, 4.8, 3.741, 'basecamp-ally', 'Dwarf', 'positive',
     '{"product_innovation":5,"customer_traction":4.714,"founder_grit":4.857,"colorado_impact":4.857,"team_culture":4.571,"market_ambition":4.714,"momentum":4.571}',
     2026, '$1M to $10M', 185, 100, 1, 'community-champions', 'public', '2026-12-07T00:00:00.000Z'
   ),
   (
-    'boulder-photonics', 6, 4.717, 3.644, 'basecamp-ally', 'Basecamp Ally', 'positive',
+    'boulder-photonics', 6, 4.717, 3.644, 'basecamp-ally', 'Dwarf', 'positive',
     '{"product_innovation":5,"customer_traction":4.833,"founder_grit":4.333,"colorado_impact":4.667,"team_culture":4.333,"market_ambition":5,"momentum":4.5}',
     2026, '$10M to $100M', 110, 50, 1, 'community-champions', 'public', '2026-12-06T00:00:00.000Z'
   ),
   (
-    'canyon-robotics', 5, 3.5, 3.167, 'trail-partner', 'Trail Partner', 'neutral',
+    'canyon-robotics', 5, 3.5, 3.167, 'trail-partner', 'Gnome', 'neutral',
     '{"product_innovation":4,"customer_traction":3.2,"founder_grit":3.6,"colorado_impact":4,"team_culture":3,"market_ambition":3,"momentum":3.4}',
     2026, '$200K to $1M', 140, 75, 1, 'high-proof-building-karma', 'public', '2026-12-05T00:00:00.000Z'
   ),
@@ -216,7 +216,7 @@ INSERT OR IGNORE INTO entity_aggregates (
     NULL, 2026, '$200K to $1M', 45, 25, 1, 'directory-only', 'gated-caution', '2026-12-05T00:00:00.000Z'
   ),
   (
-    'mesa-water-tech', 8, 4.8, 3.8, 'basecamp-ally', 'Basecamp Ally', 'positive',
+    'mesa-water-tech', 8, 4.8, 3.8, 'basecamp-ally', 'Dwarf', 'positive',
     '{"product_innovation":5,"customer_traction":4.75,"founder_grit":4.875,"colorado_impact":4.875,"team_culture":4.5,"market_ambition":4.75,"momentum":4.5}',
     2026, '$10K to $200K', 25, 0, 1, 'beloved-emerging', 'public', '2026-12-08T00:00:00.000Z'
   ),
@@ -225,7 +225,7 @@ INSERT OR IGNORE INTO entity_aggregates (
     NULL, NULL, NULL, NULL, NULL, 0, 'directory-only', 'collecting', '2026-12-02T00:00:00.000Z'
   ),
   (
-    'poudre-valley-ai', 20, 4.97, 4.313, 'peak-backer', 'Peak Backer', 'positive',
+    'poudre-valley-ai', 20, 4.97, 4.313, 'peak-backer', 'Titan', 'positive',
     '{"product_innovation":5,"customer_traction":5,"founder_grit":5,"colorado_impact":5,"team_culture":4.95,"market_ambition":4.9,"momentum":4.85}',
     NULL, NULL, NULL, NULL, 0, 'beloved-emerging', 'public', '2026-12-11T00:00:00.000Z'
   );

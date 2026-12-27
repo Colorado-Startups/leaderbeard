@@ -38,31 +38,36 @@ scoring_defaults:
       - One-click email verification
     tiers:
       - id: peak-backer
-        label: Peak Backer
+        label: Titan
+        mascot: titan
         min: 4.3
         max: 5.0
         tone: positive
         public_default: true
       - id: basecamp-ally
-        label: Basecamp Ally
+        label: Dwarf
+        mascot: dwarf
         min: 3.6
         max: 4.29
         tone: positive
         public_default: true
       - id: trail-partner
-        label: Trail Partner
+        label: Gnome
+        mascot: gnome
         min: 2.8
         max: 3.59
         tone: neutral
         public_default: true
       - id: rocky-path
-        label: Rocky Path
+        label: Gremlin
+        mascot: gremlin
         min: 2.0
         max: 2.79
         tone: caution
         public_default: false
       - id: greedy-goblin
-        label: Greedy Goblin
+        label: Goblin
+        mascot: goblin
         min: 1.0
         max: 1.99
         tone: caution
