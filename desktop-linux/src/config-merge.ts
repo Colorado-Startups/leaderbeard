@@ -45,11 +45,17 @@ const LINUX_PATH_OVERRIDES: Readonly<Record<string, string>> = {
 const CONTAINER_KEY_BY_KIND: Readonly<Record<RemoteConfigKind, string>> = {
   mcpServers: "mcpServers",
   windsurfServerUrl: "mcpServers",
+  geminiHttpUrl: "mcpServers",
+  clineStreamableHttp: "mcpServers",
+  anythingllmMcp: "mcpServers",
   zedContextServers: "context_servers",
   opencodeMcp: "mcp",
+  openclawMcp: "mcp",
   vscodeServers: "servers",
   tomlMcpServers: "mcpServers",
+  vibeTomlArray: "mcpServers",
   gooseYaml: "mcpServers",
+  hermesYaml: "mcpServers",
 };
 
 export function isValidAiSurfaceId(raw: string): raw is AiSurfaceId {
