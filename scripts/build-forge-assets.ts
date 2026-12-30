@@ -88,6 +88,7 @@ export function bundleModulesToIife(
       const kitBody = kitRaw
         .replace(/import\s*\{[\s\S]*?\}\s*from\s*['"]@colorado-startups\/ai-application-connectors\/registry['"];?/, "")
         .replace(/export\s*\*\s*from\s*['"]@colorado-startups\/ai-application-connectors\/registry['"];?/, "")
+        .replace(/export\s*\{[\s\S]*?\}\s*from\s*['"]\.\/workers-ai\.mjs['"];?/, "")
         .replace(/import\s+ossStackData\s+from\s+['"]\.\/oss-stack\.json['"][^;\n]*;?/, () => `const ossStackData = ${ossJson};`)
         .replace(/\bstructuredClone\s*\(\s*ossStackData\s*\)/g, () => "ossStackData");
       source = [
