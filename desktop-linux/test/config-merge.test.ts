@@ -139,6 +139,91 @@ test("merges JSON, TOML, and YAML configs non-destructively and idempotently", (
   });
   const anythingParsed = JSON.parse(anythingMerged.mergedContent) as Record<string, Record<string, Record<string, string>>>;
   assert.equal(anythingParsed["mcpServers"]?.["leaderbeard"]?.["type"], "streamable");
+
+  // openclaw (openclawMcp nested mcp.servers.<name>) idempotency
+  const openclawFirst = mergeDesktopConfigContent({
+    surface: "openclaw",
+    serverName: "leaderbeard",
+    endpointUrl: "https://old.example.org/mcp",
+    existingContent: '{"mcp":{"servers":{"sibling":{"url":"https://sibling.example.org/mcp"}}}}\n',
+  });
+  const openclawSecond = mergeDesktopConfigContent({
+    surface: "openclaw",
+    serverName: "leaderbeard",
+    endpointUrl: "https://coloradostartups.org/mcp/leaderbeard",
+    existingContent: openclawFirst.mergedContent,
+  });
+  const openclawParsed = JSON.parse(openclawSecond.mergedContent) as {
+    mcp: { servers: Record<string, { url: string }> };
+  };
+  assert.equal(openclawParsed.mcp.servers["sibling"]?.url, "https://sibling.example.org/mcp");
+  assert.equal(openclawParsed.mcp.servers["leaderbeard"]?.url, "https://coloradostartups.org/mcp/leaderbeard");
+  assert.equal(Object.keys(openclawParsed.mcp.servers).length, 2);
+
+  // hermes (hermesYaml mcp_servers: root) idempotency
+  const hermesExisting = [
+    "model: gpt-5",
+    "mcp_servers:",
+    "  sibling:",
+    "    url: https://sibling.example.org/mcp",
+    "  leaderbeard:",
+    "    url: https://old.example.org/mcp",
+    "",
+  ].join("\n");
+  const hermesMerged = mergeDesktopConfigContent({
+    surface: "hermes",
+    serverName: "leaderbeard",
+    endpointUrl: "https://coloradostartups.org/mcp/leaderbeard",
+    existingContent: hermesExisting,
+  });
+  assert.equal(hermesMerged.mergedContent.match(/^mcp_servers:/gm)?.length, 1);
+  assert.equal(hermesMerged.mergedContent.match(/  leaderbeard:/g)?.length, 1);
+  assert.ok(hermesMerged.mergedContent.includes("  sibling:"));
+  assert.ok(hermesMerged.mergedContent.includes("https://coloradostartups.org/mcp/leaderbeard"));
+
+  // mistral-vibe (vibeTomlArray [[mcp_servers]] matched by name) idempotency
+  const vibeExisting = [
+    'model = "devstral"',
+    "",
+    "[[mcp_servers]]",
+    'name = "sibling"',
+    'url = "https://sibling.example.org/mcp"',
+    "",
+    "[[mcp_servers]]",
+    'name = "leaderbeard"',
+    'url = "https://old.example.org/mcp"',
+    "",
+  ].join("\n");
+  const vibeMerged = mergeDesktopConfigContent({
+    surface: "mistral-vibe",
+    serverName: "leaderbeard",
+    endpointUrl: "https://coloradostartups.org/mcp/leaderbeard",
+    existingContent: vibeExisting,
+  });
+  assert.equal(vibeMerged.mergedContent.match(/\[\[mcp_servers\]\]/g)?.length, 2);
+  assert.equal(vibeMerged.mergedContent.match(/name\s*=\s*"leaderbeard"/g)?.length, 1);
+  assert.ok(vibeMerged.mergedContent.includes('name = "sibling"'));
+  assert.ok(vibeMerged.mergedContent.includes('https://coloradostartups.org/mcp/leaderbeard'));
+
+  // cline (clineStreamableHttp) idempotency
+  const clineFirst = mergeDesktopConfigContent({
+    surface: "cline",
+    serverName: "leaderbeard",
+    endpointUrl: "https://old.example.org/mcp",
+    existingContent: '{"mcpServers":{"sibling":{"url":"https://sibling.example.org/mcp"}}}\n',
+  });
+  const clineSecond = mergeDesktopConfigContent({
+    surface: "cline",
+    serverName: "leaderbeard",
+    endpointUrl: "https://coloradostartups.org/mcp/leaderbeard",
+    existingContent: clineFirst.mergedContent,
+  });
+  const clineParsed = JSON.parse(clineSecond.mergedContent) as {
+    mcpServers: Record<string, { url: string }>;
+  };
+  assert.equal(clineParsed.mcpServers["sibling"]?.url, "https://sibling.example.org/mcp");
+  assert.equal(clineParsed.mcpServers["leaderbeard"]?.url, "https://coloradostartups.org/mcp/leaderbeard");
+  assert.equal(Object.keys(clineParsed.mcpServers).length, 2);
 });
 
 test("atomic 0600 install creates 0600 .bak backup and preserves prior bytes", () => {
