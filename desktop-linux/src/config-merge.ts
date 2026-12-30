@@ -45,11 +45,17 @@ const LINUX_PATH_OVERRIDES: Readonly<Record<string, string>> = {
 const CONTAINER_KEY_BY_KIND: Readonly<Record<RemoteConfigKind, string>> = {
   mcpServers: "mcpServers",
   windsurfServerUrl: "mcpServers",
+  geminiHttpUrl: "mcpServers",
+  clineStreamableHttp: "mcpServers",
+  anythingllmMcp: "mcpServers",
   zedContextServers: "context_servers",
   opencodeMcp: "mcp",
+  openclawMcp: "mcp",
   vscodeServers: "servers",
   tomlMcpServers: "mcpServers",
+  vibeTomlArray: "mcpServers",
   gooseYaml: "mcpServers",
+  hermesYaml: "mcpServers",
 };
 
 export function isValidAiSurfaceId(raw: string): raw is AiSurfaceId {
@@ -149,6 +155,31 @@ function mergeJsonSurface(
     return `${JSON.stringify({ ...baseObj, ...snippetParsed }, null, 2)}\n`;
   }
 
+  if (client.remoteConfigKind === "openclawMcp") {
+    const existingMcpRaw = baseObj["mcp"];
+    if (existingMcpRaw !== undefined && !isPlainRecord(existingMcpRaw)) {
+      throw new Error(`Existing mcp entry in ${surface} config must be a JSON object.`);
+    }
+    const existingMcp: Record<string, unknown> = existingMcpRaw ? { ...existingMcpRaw } : {};
+    const existingServersRaw = existingMcp["servers"];
+    if (existingServersRaw !== undefined && !isPlainRecord(existingServersRaw)) {
+      throw new Error(`Existing mcp.servers entry in ${surface} config must be a JSON object.`);
+    }
+    const snippetMcp = snippetParsed["mcp"];
+    const snippetServers = isPlainRecord(snippetMcp) ? snippetMcp["servers"] : undefined;
+    if (!isPlainRecord(snippetServers) || !(serverName in snippetServers)) {
+      throw new Error(`Snippet missing mcp.servers.${serverName} for ${surface}.`);
+    }
+    baseObj["mcp"] = {
+      ...existingMcp,
+      servers: {
+        ...(existingServersRaw ?? {}),
+        [serverName]: snippetServers[serverName],
+      },
+    };
+    return `${JSON.stringify(baseObj, null, 2)}\n`;
+  }
+
   const existingContainerRaw = baseObj[containerKey];
   if (existingContainerRaw !== undefined && !isPlainRecord(existingContainerRaw)) {
     throw new Error(`Existing ${containerKey} entry in ${surface} config must be a JSON object.`);
@@ -168,11 +199,46 @@ function mergeJsonSurface(
 function mergeTomlSurface(
   existingContent: string,
   snippetContent: string,
+  surface: AiSurfaceId,
   serverName: string,
 ): string {
-  const sectionHeader = `[mcp_servers.${serverName}]`;
+  const client = getClient(String(surface || "").trim().toLowerCase());
   const blockLines = snippetContent.trimEnd().split(/\r?\n/);
   const lines = existingContent.trim().length > 0 ? existingContent.replace(/\r\n/g, "\n").split("\n") : [];
+
+  if (client?.remoteConfigKind === "vibeTomlArray") {
+    const nameRe = new RegExp(`^\\s*name\\s*=\\s*["']${serverName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}["']\\s*$`);
+    let startIdx = -1;
+    let endIdx = -1;
+    for (let i = 0; i < lines.length; i += 1) {
+      if ((lines[i] ?? "").trim() !== "[[mcp_servers]]") continue;
+      let j = i + 1;
+      let matched = false;
+      while (j < lines.length && !/^\s*\[/.test(lines[j] ?? "")) {
+        if (nameRe.test(lines[j] ?? "")) matched = true;
+        j += 1;
+      }
+      if (matched) {
+        startIdx = i;
+        endIdx = j;
+        break;
+      }
+    }
+    if (startIdx === -1) {
+      while (lines.length > 0 && lines[lines.length - 1]?.trim() === "") {
+        lines.pop();
+      }
+      const separator = lines.length > 0 ? [""] : [];
+      return `${[...lines, ...separator, ...blockLines].join("\n")}\n`;
+    }
+    const nextLines = [...lines.slice(0, startIdx), ...blockLines, ...lines.slice(endIdx)];
+    while (nextLines.length > 0 && nextLines[nextLines.length - 1]?.trim() === "") {
+      nextLines.pop();
+    }
+    return `${nextLines.join("\n")}\n`;
+  }
+
+  const sectionHeader = `[mcp_servers.${serverName}]`;
 
   const startIdx = lines.findIndex((line) => line.trim() === sectionHeader);
   if (startIdx === -1) {
@@ -194,13 +260,16 @@ function mergeTomlSurface(
   return `${nextLines.join("\n")}\n`;
 }
 
-function mergeYamlGooseSurface(
+function mergeYamlSurface(
   existingContent: string,
   snippetContent: string,
+  surface: AiSurfaceId,
   serverName: string,
 ): string {
+  const client = getClient(String(surface || "").trim().toLowerCase());
+  const rootKey = client?.remoteConfigKind === "hermesYaml" ? "mcp_servers" : "extensions";
   const snippetLines = snippetContent.trimEnd().split(/\r?\n/);
-  // Snippet starts with "extensions:" on line 0; entry starts at line 1 ("  <serverName>:").
+  // Snippet starts with "<rootKey>:" on line 0; entry starts at line 1 ("  <serverName>:").
   const entryLines = snippetLines.slice(1);
   const trimmed = existingContent.trim();
   if (!trimmed) {
@@ -212,7 +281,8 @@ function mergeYamlGooseSurface(
     lines.pop();
   }
 
-  const extIdx = lines.findIndex((line) => /^extensions\s*:/.test(line));
+  const rootHeaderRe = new RegExp(`^${rootKey}\\s*:`);
+  const extIdx = lines.findIndex((line) => rootHeaderRe.test(line));
   if (extIdx === -1) {
     return `${[...lines, "", ...snippetLines].join("\n")}\n`;
   }
@@ -263,9 +333,9 @@ export function mergeDesktopConfigContent(options: MergeSurfaceOptions): MergeSu
   if (pkg.format === "json") {
     mergedContent = mergeJsonSurface(options.existingContent, pkg.content, pkg.id, serverName);
   } else if (pkg.format === "toml") {
-    mergedContent = mergeTomlSurface(options.existingContent, pkg.content, serverName);
+    mergedContent = mergeTomlSurface(options.existingContent, pkg.content, pkg.id, serverName);
   } else {
-    mergedContent = mergeYamlGooseSurface(options.existingContent, pkg.content, serverName);
+    mergedContent = mergeYamlSurface(options.existingContent, pkg.content, pkg.id, serverName);
   }
 
   return {

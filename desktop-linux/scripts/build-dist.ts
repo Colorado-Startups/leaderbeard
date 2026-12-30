@@ -11,7 +11,6 @@ import { buildForgeAssetsContent, bundleModulesToIife } from "../../scripts/buil
 const KIT_BASE = "node_modules/@colorado-startups/character-kit";
 
 const BRIDGE_MODULES: readonly string[] = [
-  `${KIT_BASE}/registry/ai-clients.json`,
   `${KIT_BASE}/registry/index.mjs`,
   "mcp/surfaces.ts",
   "desktop-linux/src/config-merge.ts",

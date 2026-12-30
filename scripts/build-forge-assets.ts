@@ -8,16 +8,18 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
 const KIT_BASE = "node_modules/@colorado-startups/character-kit";
+const AAC_BASE = "node_modules/@colorado-startups/ai-application-connectors";
+const CFG_EDGE_BASE = "node_modules/@colorado-startups/cloudflare-free-tier-guard/dist/packages/edge";
 const KIT_WORKER_PROTOCOL_ID = `${KIT_BASE}/packages/worker/protocol-constants.mjs`;
+const KIT_REGISTRY_ID = `${KIT_BASE}/registry/index.mjs`;
 
 const PACKAGE_ALIASES: Readonly<Record<string, string>> = {
-  "@colorado-startups/character-kit/registry": `${KIT_BASE}/registry/index.mjs`,
+  "@colorado-startups/character-kit/registry": KIT_REGISTRY_ID,
   "@colorado-startups/character-kit/worker": KIT_WORKER_PROTOCOL_ID,
 };
 
 const BROWSER_MODULES: readonly string[] = [
-  `${KIT_BASE}/registry/ai-clients.json`,
-  `${KIT_BASE}/registry/index.mjs`,
+  KIT_REGISTRY_ID,
   KIT_WORKER_PROTOCOL_ID,
   "src/types.ts",
   "src/karma-tier-portraits.ts",
@@ -59,19 +61,42 @@ export function bundleModulesToIife(
   const moduleEntries = moduleIds.map((modId) => {
     let source: string;
     if (modId === KIT_WORKER_PROTOCOL_ID) {
-      const mcpRaw = readFileSync(join(repoRoot, KIT_BASE, "packages/worker/mcp.mjs"), "utf8");
+      const mcpRaw = readFileSync(join(repoRoot, CFG_EDGE_BASE, "mcp.js"), "utf8");
       const startMarker = "export const SUPPORTED_PROTOCOL_VERSIONS";
       const endMarker = "export const DUAL_SPEC_PROTOCOL_VERSIONS";
       const startIdx = mcpRaw.indexOf(startMarker);
       const endStartIdx = mcpRaw.indexOf(endMarker);
       if (startIdx < 0 || endStartIdx < 0) {
-        throw new Error("Could not locate MCP protocol constant exports in @colorado-startups/character-kit/packages/worker/mcp.mjs");
+        throw new Error("Could not locate MCP protocol constant exports in cloudflare-free-tier-guard/dist/packages/edge/mcp.js");
       }
       const closeIdx = mcpRaw.indexOf("]);", endStartIdx);
       if (closeIdx < 0) {
-        throw new Error("Could not locate end of DUAL_SPEC_PROTOCOL_VERSIONS in @colorado-startups/character-kit/packages/worker/mcp.mjs");
+        throw new Error("Could not locate end of DUAL_SPEC_PROTOCOL_VERSIONS in cloudflare-free-tier-guard/dist/packages/edge/mcp.js");
       }
       source = mcpRaw.slice(startIdx, closeIdx + 3);
+    } else if (modId === KIT_REGISTRY_ID) {
+      const aacClients = readFileSync(join(repoRoot, AAC_BASE, "registry/ai-clients.json"), "utf8").replace(/\r\n/g, "\n").trim();
+      const aacOAuth = readFileSync(join(repoRoot, AAC_BASE, "registry/oauth-providers.json"), "utf8").replace(/\r\n/g, "\n").trim();
+      const aacRaw = readFileSync(join(repoRoot, AAC_BASE, "registry/index.mjs"), "utf8").replace(/\r\n/g, "\n");
+      const aacExports = [...aacRaw.matchAll(/^export\s+(?:async\s+)?(?:function|const|let|var|class)\s+([A-Za-z0-9_$]+)/gm)].map((m) => m[1]);
+      const aacBody = aacRaw
+        .replace(/import\s+aiClientsData\s+from\s+['"]\.\/ai-clients\.json['"][^;\n]*;?/, () => `const aiClientsData = ${aacClients};`)
+        .replace(/import\s+oauthProvidersData\s+from\s+['"]\.\/oauth-providers\.json['"][^;\n]*;?/, () => `const oauthProvidersData = ${aacOAuth};`)
+        .replace(/^export\s+(?=(?:async\s+)?(?:function|const|let|var|class)\s)/gm, "");
+      const ossJson = readFileSync(join(repoRoot, KIT_BASE, "registry/oss-stack.json"), "utf8").replace(/\r\n/g, "\n").trim();
+      const kitRaw = readFileSync(join(repoRoot, KIT_BASE, "registry/index.mjs"), "utf8").replace(/\r\n/g, "\n");
+      const kitBody = kitRaw
+        .replace(/import\s*\{[\s\S]*?\}\s*from\s*['"]@colorado-startups\/ai-application-connectors\/registry['"];?/, "")
+        .replace(/export\s*\*\s*from\s*['"]@colorado-startups\/ai-application-connectors\/registry['"];?/, "")
+        .replace(/export\s*\{[\s\S]*?\}\s*from\s*['"]\.\/workers-ai\.mjs['"];?/, "")
+        .replace(/import\s+ossStackData\s+from\s+['"]\.\/oss-stack\.json['"][^;\n]*;?/, () => `const ossStackData = ${ossJson};`)
+        .replace(/\bstructuredClone\s*\(\s*ossStackData\s*\)/g, () => "ossStackData");
+      source = [
+        `const __aac = (() => {\n${aacBody}\nreturn { ${aacExports.join(", ")} };\n})();`,
+        `export const { ${aacExports.join(", ")} } = __aac;`,
+        "const { isAllowedAiClient, isBlockedPrcHost } = __aac;",
+        kitBody.trim(),
+      ].join("\n");
     } else {
       const absPath = join(repoRoot, modId);
       source = readFileSync(absPath, "utf8");
