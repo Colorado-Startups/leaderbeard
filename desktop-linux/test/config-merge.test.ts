@@ -112,6 +112,16 @@ test("merges JSON, TOML, and YAML configs non-destructively and idempotently", (
     endpointUrl: "https://coloradostartups.org/mcp/leaderbeard",
     existingContent: '{"customField":"keep"}\n',
   });
+  assert.throws(
+    () =>
+      mergeDesktopConfigContent({
+        surface: "openwebui",
+        serverName: "leaderbeard",
+        endpointUrl: "https://coloradostartups.org/mcp/leaderbeard",
+        existingContent: "",
+      }),
+    /manual connector setup/,
+  );
   const m365Parsed = JSON.parse(m365Merged.mergedContent) as {
     customField: string;
     schema_version: string;
