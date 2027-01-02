@@ -113,9 +113,9 @@ function jsonText(value: unknown): string {
   return `${JSON.stringify(value, null, 2)}\n`;
 }
 
-function toSurfaceFormat(configFormat: string): SurfacePackage["format"] {
+function toSurfaceFormat(configFormat: string, remoteConfigKind?: string | null): SurfacePackage["format"] {
   if (configFormat === "toml") return "toml";
-  if (configFormat === "yaml") return "yaml";
+  if (configFormat === "yaml" || remoteConfigKind === "continueYaml") return "yaml";
   return "json";
 }
 
@@ -202,7 +202,7 @@ export function buildSurfaceConfig(surface: AiSurfaceId, options: SurfaceBuildOp
     mcpUrl: PLACEHOLDER_MCP_URL,
   });
   const remoteConfig = recipe.remoteConfig.replaceAll(PLACEHOLDER_MCP_URL, () => endpointUrl);
-  const format = toSurfaceFormat(recipe.configFormat);
+  const format = toSurfaceFormat(recipe.configFormat, client.remoteConfigKind);
 
   return {
     id: client.id,

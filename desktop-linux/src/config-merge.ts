@@ -44,6 +44,7 @@ const LINUX_PATH_OVERRIDES: Readonly<Record<string, string>> = {
 
 const CONTAINER_KEY_BY_KIND: Readonly<Record<RemoteConfigKind, string>> = {
   mcpServers: "mcpServers",
+  mcpServersHttp: "mcpServers",
   windsurfServerUrl: "mcpServers",
   geminiHttpUrl: "mcpServers",
   clineStreamableHttp: "mcpServers",
@@ -56,6 +57,7 @@ const CONTAINER_KEY_BY_KIND: Readonly<Record<RemoteConfigKind, string>> = {
   vibeTomlArray: "mcpServers",
   gooseYaml: "mcpServers",
   hermesYaml: "mcpServers",
+  continueYaml: "mcpServers",
 };
 
 export function isValidAiSurfaceId(raw: string): raw is AiSurfaceId {
@@ -323,6 +325,10 @@ function mergeYamlSurface(
 export function mergeDesktopConfigContent(options: MergeSurfaceOptions): MergeSurfaceResult {
   const serverName = assertValidServerName(options.serverName ?? "leaderbeard");
   const endpointUrl = validateSafeMcpEndpoint(options.endpointUrl ?? DEFAULT_MCP_URL).href;
+  const client = getClient(options.surface);
+  if (client?.id === "continue" || client?.id === "librechat") {
+    throw new Error(`${client.name} uses manual connector setup and cannot be auto-merged into a local config file.`);
+  }
   const pkg = buildSurfaceConfig(options.surface, {
     ...options,
     serverName,

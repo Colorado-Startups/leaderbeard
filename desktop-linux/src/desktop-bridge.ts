@@ -222,12 +222,19 @@ export function mountDesktopBridge(root: HTMLElement): void {
     }
 
     if (action === "install-config") {
-      const merged = mergeDesktopConfigContent({
-        surface: state.selectedSurface,
-        serverName: state.serverName,
-        endpointUrl: state.endpointUrl,
-        existingContent: "",
-      });
+      let merged: ReturnType<typeof mergeDesktopConfigContent>;
+      try {
+        merged = mergeDesktopConfigContent({
+          surface: state.selectedSurface,
+          serverName: state.serverName,
+          endpointUrl: state.endpointUrl,
+          existingContent: "",
+        });
+      } catch (err: unknown) {
+        state.mergeStatus = `Merge refused: ${err instanceof Error ? err.message : String(err)}`;
+        render();
+        return;
+      }
       const targetPath = state.targetPathOverride || getLinuxDefaultConfigPath(state.selectedSurface);
       void invoke<{ targetPath: string; backupPath: string | null }>("merge_desktop_config", {
         req: {
