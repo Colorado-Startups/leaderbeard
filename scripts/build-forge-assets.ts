@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Deterministically builds worker/src/forge-assets.ts from ui/styles.css and the ui/src/forge-ui.ts TypeScript graph.
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
 const KIT_BASE = "node_modules/@colorado-startups/character-kit";
-const AAC_BASE = "node_modules/@colorado-startups/ai-application-connectors";
+const AAC_NESTED_BASE = `${KIT_BASE}/node_modules/@colorado-startups/ai-application-connectors`;
+const AAC_ROOT_BASE = "node_modules/@colorado-startups/ai-application-connectors";
 const CFG_EDGE_BASE = "node_modules/@colorado-startups/cloudflare-free-tier-guard/dist/packages/edge";
 const KIT_WORKER_PROTOCOL_ID = `${KIT_BASE}/packages/worker/protocol-constants.mjs`;
 const KIT_REGISTRY_ID = `${KIT_BASE}/registry/index.mjs`;
@@ -75,9 +76,12 @@ export function bundleModulesToIife(
       }
       source = mcpRaw.slice(startIdx, closeIdx + 3);
     } else if (modId === KIT_REGISTRY_ID) {
-      const aacClients = readFileSync(join(repoRoot, AAC_BASE, "registry/ai-clients.json"), "utf8").replace(/\r\n/g, "\n").trim();
-      const aacOAuth = readFileSync(join(repoRoot, AAC_BASE, "registry/oauth-providers.json"), "utf8").replace(/\r\n/g, "\n").trim();
-      const aacRaw = readFileSync(join(repoRoot, AAC_BASE, "registry/index.mjs"), "utf8").replace(/\r\n/g, "\n");
+      const aacBase = existsSync(join(repoRoot, AAC_NESTED_BASE, "registry/ai-clients.json"))
+        ? AAC_NESTED_BASE
+        : AAC_ROOT_BASE;
+      const aacClients = readFileSync(join(repoRoot, aacBase, "registry/ai-clients.json"), "utf8").replace(/\r\n/g, "\n").trim();
+      const aacOAuth = readFileSync(join(repoRoot, aacBase, "registry/oauth-providers.json"), "utf8").replace(/\r\n/g, "\n").trim();
+      const aacRaw = readFileSync(join(repoRoot, aacBase, "registry/index.mjs"), "utf8").replace(/\r\n/g, "\n");
       const aacExports = [...aacRaw.matchAll(/^export\s+(?:async\s+)?(?:function|const|let|var|class)\s+([A-Za-z0-9_$]+)/gm)].map((m) => m[1]);
       const aacBody = aacRaw
         .replace(/import\s+aiClientsData\s+from\s+['"]\.\/ai-clients\.json['"][^;\n]*;?/, () => `const aiClientsData = ${aacClients};`)
