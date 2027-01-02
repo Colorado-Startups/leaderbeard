@@ -325,6 +325,10 @@ function mergeYamlSurface(
 export function mergeDesktopConfigContent(options: MergeSurfaceOptions): MergeSurfaceResult {
   const serverName = assertValidServerName(options.serverName ?? "leaderbeard");
   const endpointUrl = validateSafeMcpEndpoint(options.endpointUrl ?? DEFAULT_MCP_URL).href;
+  const client = getClient(options.surface);
+  if (client?.id === "continue" || client?.id === "librechat") {
+    throw new Error(`${client.name} uses manual connector setup and cannot be auto-merged into a local config file.`);
+  }
   const pkg = buildSurfaceConfig(options.surface, {
     ...options,
     serverName,
